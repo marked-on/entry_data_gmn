@@ -1,0 +1,1377 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>StoreOps Receiving Pro — CS77</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <style>
+    * { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+    body { font-family: 'Inter', system-ui, -apple-system, sans-serif; background-color: #f1f5f9; }
+    .btn-touch { min-height: 52px; font-weight: 700; letter-spacing: 0.02em; transition: transform 0.08s ease; }
+    .btn-touch:active { transform: scale(0.97); }
+    /* 6 Kode Warna Status Sesuai Aturan */
+    .st-MATCH { background-color: #dcfce7; border-left: 6px solid #16a34a; color: #14532d; }
+    .badge-MATCH { background-color: #16a34a; color: #ffffff; }
+    .st-SHORT { background-color: #fef9c3; border-left: 6px solid #eab308; color: #713f12; }
+    .badge-SHORT { background-color: #eab308; color: #1e293b; }
+    .st-OVER { background-color: #dbeafe; border-left: 6px solid #2563eb; color: #1e3a8a; }
+    .badge-OVER { background-color: #2563eb; color: #ffffff; }
+    .st-NOT_DELIVERED { background-color: #fee2e2; border-left: 6px solid #dc2626; color: #7f1d1d; }
+    .badge-NOT_DELIVERED { background-color: #dc2626; color: #ffffff; }
+    .st-NEW_ALLOC { background-color: #ccfbf1; border-left: 6px solid #14b8a6; color: #134e4a; }
+    .badge-NEW_ALLOC { background-color: #14b8a6; color: #ffffff; }
+    .st-UNREGISTERED { background-color: #e2e8f0; border-left: 6px solid #64748b; color: #1e293b; }
+    .badge-UNREGISTERED { background-color: #64748b; color: #ffffff; }
+    #reader video { border-radius: 14px; object-fit: cover !important; }
+  </style>
+</head>
+<body class="text-slate-800 pb-24">
+
+  <!-- TOP HEADER -->
+  <header class="sticky top-0 z-40 bg-slate-900 text-white px-4 py-3 shadow-md flex items-center justify-between">
+    <div class="flex items-center gap-2.5">
+      <div class="w-9 h-9 rounded-xl bg-emerald-500 flex items-center justify-center font-black text-slate-950 text-sm">CS77</div>
+      <div>
+        <h1 class="text-sm font-extrabold leading-tight">RECEIVING & AUDIT PRO</h1>
+        <p id="headerStoreInfo" class="text-[11px] text-slate-300">AM024 • Belum Login</p>
+      </div>
+    </div>
+    <div class="flex items-center gap-2">
+      <button onclick="openConfigModal()" class="p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200" title="Pengaturan GAS URL">
+        <i class="fa-solid fa-gear"></i>
+      </button>
+      <button id="btnLogout" onclick="logoutUser()" class="hidden p-2.5 rounded-xl bg-rose-600/90 hover:bg-rose-600 text-white" title="Keluar">
+        <i class="fa-solid fa-right-from-bracket"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- VIEW 1: LOGIN SCREEN -->
+  <section id="viewLogin" class="max-w-md mx-auto p-4 mt-4">
+    <div class="bg-white rounded-3xl shadow-lg p-6 border border-slate-200">
+      <div class="text-center mb-6">
+        <div class="w-16 h-16 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center mx-auto mb-3 text-2xl">
+          <i class="fa-solid fa-truck-ramp-box"></i>
+        </div>
+        <h2 class="text-xl font-extrabold text-slate-900">Masuk Petugas Receiving</h2>
+        <p class="text-xs text-slate-500 mt-1">Gunakan Kode User & Password sesuai Master User</p>
+      </div>
+
+      <form onsubmit="handleLogin(event)" class="space-y-4">
+        <div>
+          <label class="block text-xs font-bold uppercase text-slate-600 mb-1">Kode User</label>
+          <input id="loginKode" type="text" inputmode="numeric" required placeholder="Contoh: 418 / 769 / 810"
+            class="w-full h-12 px-4 rounded-xl border-2 border-slate-300 focus:border-emerald-600 focus:outline-none text-base font-bold" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold uppercase text-slate-600 mb-1">Password</label>
+          <input id="loginPass" type="password" required placeholder="Masukkan password"
+            class="w-full h-12 px-4 rounded-xl border-2 border-slate-300 focus:border-emerald-600 focus:outline-none text-base font-bold" />
+        </div>
+        <button type="submit" id="btnLoginSubmit"
+          class="btn-touch w-full rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-base shadow-md flex items-center justify-center gap-2">
+          <i class="fa-solid fa-shield-halved"></i> MASUK APLIKASI
+        </button>
+      </form>
+
+      <div class="mt-5 pt-4 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+        <span id="gasStatusBadge" class="flex items-center gap-1.5 font-semibold">
+          <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span> Mode Lokal / Belum Set GAS
+        </span>
+        <button onclick="openConfigModal()" class="text-emerald-700 font-bold underline">Atur URL GAS</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- VIEW 2: MAIN WORKSPACE -->
+  <main id="viewApp" class="hidden max-w-lg mx-auto p-3 space-y-3">
+
+    <!-- PILIH FAKTUR / NO LPB -->
+    <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200">
+      <div class="flex items-center justify-between mb-1.5">
+        <span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">Dokumen Receive Note Aktif</span>
+        <button onclick="syncWithServer()" class="text-xs font-bold text-emerald-700 flex items-center gap-1">
+          <i id="syncIcon" class="fa-solid fa-rotate"></i> Sinkron Multi-User
+        </button>
+      </div>
+      <select id="selectNoLpb" onchange="onChangeLpb()"
+        class="w-full h-11 px-3 rounded-xl bg-slate-50 border border-slate-300 font-bold text-sm text-slate-800 focus:outline-none focus:border-emerald-600">
+      </select>
+      <div id="lpbMetaInfo" class="mt-2 text-xs text-slate-500 flex flex-wrap gap-x-4 gap-y-1"></div>
+    </div>
+
+    <!-- 2 TOMBOL UTAMA SESUAI ATURAN KERJA -->
+    <div class="grid grid-cols-2 gap-2.5">
+      <button onclick="openVideoModal()"
+        class="btn-touch rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-3 shadow-md flex flex-col items-center justify-center text-center">
+        <i class="fa-solid fa-video text-xl mb-1"></i>
+        <span class="text-sm font-black uppercase">Cek Barang Datang</span>
+        <span class="text-[10px] font-medium text-indigo-100">Rekam Video Awal</span>
+      </button>
+
+      <button onclick="openScanPanel()"
+        class="btn-touch rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-3 shadow-md flex flex-col items-center justify-center text-center">
+        <i class="fa-solid fa-barcode text-xl mb-1"></i>
+        <span class="text-sm font-black uppercase">Cek Barang</span>
+        <span class="text-[10px] font-medium text-emerald-100">Scan / Cari Produk</span>
+      </button>
+    </div>
+
+    <!-- STATUS VIDEO BUKTI KEDATANGAN -->
+    <div id="videoProofBanner" class="hidden bg-indigo-50 border border-indigo-200 rounded-xl p-3 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <i class="fa-solid fa-circle-check text-indigo-600 text-lg"></i>
+        <div>
+          <p class="text-xs font-extrabold text-indigo-950">Video Pemeriksaan Awal Tersimpan</p>
+          <p id="videoProofMeta" class="text-[11px] text-indigo-700"></p>
+        </div>
+      </div>
+      <a id="videoProofLink" href="#" target="_blank" class="px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-bold">Lihat</a>
+    </div>
+
+    <!-- PANEL SCANNER BARCODE & PENCARIAN MANUAL -->
+    <div id="scanPanel" class="hidden bg-white rounded-2xl p-4 shadow-md border-2 border-emerald-500 space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-black text-slate-900 flex items-center gap-2">
+          <i class="fa-solid fa-camera text-emerald-600"></i> SCANNER BARCODE & CARI MANUAL
+        </h3>
+        <button onclick="closeScanPanel()" class="px-3 py-1 rounded-lg bg-slate-200 text-xs font-bold text-slate-700">Tutup</button>
+      </div>
+
+      <!-- Kamera Barcode -->
+      <div class="relative bg-black rounded-2xl overflow-hidden">
+        <div id="reader" class="w-full"></div>
+        <div class="flex gap-2 p-2 bg-slate-900">
+          <button type="button" onclick="startBarcodeScanner()"
+            class="flex-1 h-10 rounded-xl bg-emerald-600 text-white text-xs font-extrabold">
+            <i class="fa-solid fa-play mr-1"></i> Aktifkan Kamera
+          </button>
+          <button type="button" onclick="toggleTorch()"
+            class="px-4 h-10 rounded-xl bg-amber-500 text-slate-950 text-xs font-extrabold">
+            <i class="fa-solid fa-bolt"></i> Flash
+          </button>
+        </div>
+      </div>
+
+      <!-- Pencarian Manual (Barcode / PLU / Nama Barang) -->
+      <div>
+        <label class="block text-[11px] font-extrabold uppercase text-slate-500 mb-1">Cari Manual (Ketik Barcode, PLU, atau Nama Produk)</label>
+        <div class="flex gap-2">
+          <input id="manualSearchInput" type="text" oninput="handleManualSearch(this.value)"
+            placeholder="Ketik min. 3 karakter..."
+            class="flex-1 h-12 px-3.5 rounded-xl border-2 border-slate-300 focus:border-emerald-600 focus:outline-none text-sm font-bold" />
+          <button type="button" onclick="handleManualSearch(document.getElementById('manualSearchInput').value, true)"
+            class="px-4 h-12 rounded-xl bg-slate-800 text-white font-bold text-sm">
+            Cari
+          </button>
+        </div>
+        <div id="manualSearchResults" class="mt-2 max-h-52 overflow-y-auto divide-y divide-slate-100 border border-slate-200 rounded-xl hidden"></div>
+      </div>
+    </div>
+
+    <!-- RINGKASAN STATUS 6 WARNA -->
+    <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200">
+      <div class="flex items-center justify-between mb-2">
+        <span class="text-xs font-extrabold uppercase text-slate-700">Rekap Audit Barang</span>
+        <span id="totalProgressText" class="text-xs font-black text-emerald-700">0 / 0 Item</span>
+      </div>
+      <div class="grid grid-cols-3 gap-1.5 text-center text-[11px] font-bold">
+        <button onclick="setFilterStatus('ALL')" class="p-2 rounded-xl bg-slate-100 text-slate-800">Semua: <span id="cntALL">0</span></button>
+        <button onclick="setFilterStatus('MATCH')" class="p-2 rounded-xl bg-green-100 text-green-900">Sesuai: <span id="cntMATCH">0</span></button>
+        <button onclick="setFilterStatus('SHORT')" class="p-2 rounded-xl bg-yellow-100 text-yellow-900">Kurang: <span id="cntSHORT">0</span></button>
+        <button onclick="setFilterStatus('OVER')" class="p-2 rounded-xl bg-blue-100 text-blue-900">Lebih: <span id="cntOVER">0</span></button>
+        <button onclick="setFilterStatus('NOT_DELIVERED')" class="p-2 rounded-xl bg-red-100 text-red-900">Tdk Kirim: <span id="cntNOT_DELIVERED">0</span></button>
+        <button onclick="setFilterStatus('OTHER')" class="p-2 rounded-xl bg-teal-100 text-teal-900">Baru/Unreg: <span id="cntOTHER">0</span></button>
+      </div>
+    </div>
+
+    <!-- DAFTAR ITEM RECEIVING -->
+    <div id="itemListContainer" class="space-y-2"></div>
+
+    <!-- TOMBOL SELESAI & EXPORT PDF / EXCEL KE GOOGLE DRIVE -->
+    <div class="bg-white rounded-2xl p-4 shadow-md border border-slate-200 space-y-2.5">
+      <h4 class="text-xs font-extrabold uppercase text-slate-600">Finalisasi & Transfer ke Google Drive</h4>
+      <div class="grid grid-cols-2 gap-2">
+        <button onclick="exportReport('PDF')"
+          class="btn-touch rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold flex items-center justify-center gap-1.5">
+          <i class="fa-solid fa-file-pdf text-base"></i> EXPORT PDF + DRIVE
+        </button>
+        <button onclick="exportReport('EXCEL')"
+          class="btn-touch rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-extrabold flex items-center justify-center gap-1.5">
+          <i class="fa-solid fa-file-excel text-base"></i> EXPORT EXCEL + DRIVE
+        </button>
+      </div>
+      <button onclick="finalizeAllToHistory()"
+        class="btn-touch w-full rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-extrabold flex items-center justify-center gap-2">
+        <i class="fa-solid fa-cloud-arrow-up"></i> SIMPAN FINAL KE HISTORY LOG & DRIVE
+      </button>
+    </div>
+  </main>
+
+  <!-- VIEW 3: HISTORY LOG PAGE -->
+  <section id="viewHistory" class="hidden max-w-lg mx-auto p-3 space-y-3">
+    <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 flex items-center justify-between">
+      <div>
+        <h2 class="text-base font-extrabold text-slate-900">History Log Penerimaan</h2>
+        <p class="text-xs text-slate-500">Arsip PDF, Excel, Foto & Video Google Drive</p>
+      </div>
+      <button onclick="loadHistoryLogs()" class="px-3.5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold">
+        <i class="fa-solid fa-rotate mr-1"></i> Refresh
+      </button>
+    </div>
+    <div id="historyListContainer" class="space-y-2.5"></div>
+  </section>
+
+  <!-- BOTTOM NAVIGATION BAR -->
+  <nav id="bottomNav" class="hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-slate-200 px-6 py-2 flex justify-around shadow-lg">
+    <button onclick="switchTab('work')" id="navWork" class="flex flex-col items-center text-emerald-700 font-extrabold text-xs">
+      <i class="fa-solid fa-clipboard-check text-lg mb-0.5"></i>
+      <span>Penerimaan</span>
+    </button>
+    <button onclick="switchTab('history')" id="navHistory" class="flex flex-col items-center text-slate-400 font-bold text-xs">
+      <i class="fa-solid fa-clock-rotate-left text-lg mb-0.5"></i>
+      <span>History Log</span>
+    </button>
+  </nav>
+
+  <!-- MODAL 1: INPUT QTY & KONFIRMASI SIMPAN / ABAIKAN + MULTI-COUNTER -->
+  <div id="qtyModal" class="hidden fixed inset-0 z-50 bg-slate-950/75 flex items-end sm:items-center justify-center p-3">
+    <div class="bg-white w-full max-w-md rounded-3xl p-5 shadow-2xl space-y-4">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <span id="modalStatusTag" class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-extrabold uppercase mb-1"></span>
+          <h3 id="modalProdName" class="text-base font-black text-slate-900 leading-snug"></h3>
+          <p id="modalProdCodes" class="text-xs font-mono text-slate-500 mt-0.5"></p>
+        </div>
+        <button onclick="closeQtyModal()" class="w-9 h-9 rounded-full bg-slate-100 text-slate-600 font-bold">✕</button>
+      </div>
+
+      <!-- Info Qty Receive Note & Multi-Counter -->
+      <div class="grid grid-cols-2 gap-2 bg-slate-50 p-3 rounded-2xl border border-slate-200 text-center">
+        <div>
+          <p class="text-[11px] font-bold text-slate-500 uppercase">Qty Receive Note</p>
+          <p id="modalQtyRn" class="text-2xl font-black text-slate-900">0</p>
+        </div>
+        <div>
+          <p class="text-[11px] font-bold text-slate-500 uppercase">Sudah Terinput</p>
+          <p id="modalQtyExisting" class="text-2xl font-black text-emerald-700">0</p>
+        </div>
+      </div>
+
+      <!-- Peringatan Konflik Scan Ulang / User 2 -->
+      <div id="conflictAlertBox" class="hidden bg-amber-50 border-2 border-amber-400 rounded-2xl p-3 text-xs text-amber-950 space-y-1">
+        <p class="font-extrabold flex items-center gap-1.5">
+          <i class="fa-solid fa-triangle-exclamation text-amber-600"></i>
+          <span id="conflictTitle">Produk Sudah Pernah Di-Scan!</span>
+        </p>
+        <p id="conflictDetail" class="text-[11px] leading-relaxed"></p>
+      </div>
+
+      <!-- Kalkulator Karton + Pcs -->
+      <div class="grid grid-cols-3 gap-2 items-end">
+        <div>
+          <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Jml Karton</label>
+          <input id="inputCarton" type="number" min="0" value="0" oninput="recalcFromCarton()"
+            class="w-full h-11 px-3 rounded-xl border border-slate-300 text-center font-extrabold text-base" />
+        </div>
+        <div>
+          <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Isi/Karton</label>
+          <input id="inputIsi2" type="number" min="1" value="1" readonly
+            class="w-full h-11 px-3 rounded-xl bg-slate-100 border border-slate-200 text-center font-bold text-sm text-slate-600" />
+        </div>
+        <div>
+          <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">Pcs Eceran</label>
+          <input id="inputLoosePcs" type="number" min="0" value="0" oninput="recalcFromCarton()"
+            class="w-full h-11 px-3 rounded-xl border border-slate-300 text-center font-extrabold text-base" />
+        </div>
+      </div>
+
+      <!-- Input Qty Fisik Utama -->
+      <div>
+        <label class="block text-xs font-extrabold uppercase text-slate-700 mb-1">Total Qty Fisik Diterima (PCS)</label>
+        <input id="inputQtyFinal" type="number" min="0" required
+          class="w-full h-14 px-4 rounded-2xl border-2 border-emerald-600 text-center text-2xl font-black text-slate-900 focus:outline-none" />
+      </div>
+
+      <!-- Wajib Foto Produk Jika Tidak Terdaftar (Abu-abu) -->
+      <div id="unregisteredPhotoBox" class="hidden bg-slate-100 border-2 border-dashed border-slate-400 rounded-2xl p-3 space-y-2">
+        <p class="text-xs font-extrabold text-slate-800">
+          <i class="fa-solid fa-camera-retro text-rose-600 mr-1"></i>
+          Produk Tidak Terdaftar! Wajib Ambil Gambar Produk:
+        </p>
+        <input id="unregPhotoInput" type="file" accept="image/*" capture="environment" onchange="previewUnregPhoto(event)"
+          class="block w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-slate-800 file:text-white" />
+        <img id="unregPhotoPreview" class="hidden w-full h-36 object-cover rounded-xl border border-slate-300" />
+      </div>
+
+      <!-- Tombol Simpan / Tambahkan / Abaikan -->
+      <div id="normalActionBtns" class="grid grid-cols-2 gap-2.5 pt-1">
+        <button type="button" onclick="closeQtyModal()"
+          class="btn-touch rounded-2xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-sm font-extrabold">
+          ABAIKAN
+        </button>
+        <button type="button" onclick="confirmSaveQty('replace')"
+          class="btn-touch rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-extrabold shadow-md">
+          SIMPAN DATA
+        </button>
+      </div>
+
+      <div id="conflictActionBtns" class="hidden grid grid-cols-3 gap-2 pt-1">
+        <button type="button" onclick="closeQtyModal()"
+          class="btn-touch rounded-xl bg-slate-200 text-slate-800 text-xs font-extrabold">
+          ABAIKAN
+        </button>
+        <button type="button" onclick="confirmSaveQty('add')"
+          class="btn-touch rounded-xl bg-emerald-600 text-white text-xs font-extrabold">
+          TAMBAHKAN (+)
+        </button>
+        <button type="button" onclick="confirmSaveQty('replace')"
+          class="btn-touch rounded-xl bg-amber-500 text-slate-950 text-xs font-extrabold">
+          TIMPA QTY
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: REKAM VIDEO BUKTI BARANG DATANG -->
+  <div id="videoModal" class="hidden fixed inset-0 z-50 bg-slate-950/90 flex items-center justify-center p-3">
+    <div class="bg-white w-full max-w-md rounded-3xl p-4 space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-black uppercase text-slate-900">Video Bukti Barang Datang</h3>
+        <button onclick="closeVideoModal()" class="w-8 h-8 rounded-full bg-slate-100 font-bold">✕</button>
+      </div>
+      <div class="relative bg-black rounded-2xl overflow-hidden aspect-video">
+        <video id="videoPreview" autoplay muted playsinline class="w-full h-full object-cover"></video>
+        <div id="recBadge" class="hidden absolute top-3 left-3 px-2.5 py-1 rounded-full bg-rose-600 text-white text-xs font-black flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-white animate-ping"></span> REC <span id="recTimer">00:00</span>
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <button id="btnStartRec" onclick="startVideoRecording()"
+          class="btn-touch rounded-xl bg-rose-600 text-white text-xs font-extrabold">
+          <i class="fa-solid fa-circle-dot mr-1"></i> MULAI REKAM
+        </button>
+        <button id="btnStopRec" onclick="stopAndUploadVideo()" disabled
+          class="btn-touch rounded-xl bg-emerald-600 disabled:opacity-40 text-white text-xs font-extrabold">
+          <i class="fa-solid fa-cloud-arrow-up mr-1"></i> SELESAI & SIMPAN DRIVE
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 3: PENGATURAN GAS WEB APP URL -->
+  <div id="configModal" class="hidden fixed inset-0 z-50 bg-slate-950/75 flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-md rounded-3xl p-5 space-y-4">
+      <h3 class="text-base font-black text-slate-900">Koneksi Backend Google Apps Script</h3>
+      <p class="text-xs text-slate-600">Tempel URL Web App hasil deploy GAS agar data Master, Receive Note, User, dan Drive sinkron otomatis.</p>
+      <input id="gasUrlInput" type="url" placeholder="https://script.google.com/macros/s/AKfycbwLkSg3t3OTvF8yA6-HqtHjHVod3vO0_zBDb9osX6TwGzFFyCcgptEzlKhpK0-q73Y/exec"
+        class="w-full h-12 px-3 rounded-xl border-2 border-slate-300 text-xs font-mono" />
+      <div class="flex gap-2">
+        <button onclick="closeConfigModal()" class="flex-1 h-11 rounded-xl bg-slate-200 font-bold text-xs">Batal</button>
+        <button onclick="saveGasUrl()" class="flex-1 h-11 rounded-xl bg-emerald-600 text-white font-bold text-xs">Simpan & Muat Data</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATION -->
+  <div id="toastBox" class="hidden fixed top-16 inset-x-4 z-50 max-w-md mx-auto bg-slate-900 text-white px-4 py-3 rounded-2xl shadow-xl text-xs font-bold text-center"></div>
+
+<script>
+  // ============================================================================
+  // STATE & SAMPLE DATA FALLBACK (LANGSUNG DARI SHEET AM024)
+  // ============================================================================
+  let GAS_URL = localStorage.getItem('CS77_GAS_URL') || '';
+  let CURRENT_USER = null;
+  let MASTER_DATA = [];
+  let RECEIVE_NOTES = [];
+  let ACTIVE_LPB = '';
+  let SESSION_ITEMS = {}; // key: plu || barcode
+  let CURRENT_FILTER = 'ALL';
+  let SELECTED_ITEM = null;
+  let UNREG_PHOTO_BASE64 = '';
+  let HTML5_SCANNER = null;
+  let TORCH_ON = false;
+  let MEDIA_RECORDER = null;
+  let RECORDED_CHUNKS = [];
+  let REC_INTERVAL = null;
+  let VIDEO_PROOF_URL = '';
+
+  const FALLBACK_USERS = [
+    { kd_user: '769', nm_user: 'DANIEIL GHIFARI P.U', pass: '769', sec_level: 9, kd_store: 'AM024', can_void: false },
+    { kd_user: '810', nm_user: 'JAJANG LESMANA', pass: '810', sec_level: 9, kd_store: 'AM024', can_void: false },
+    { kd_user: '813', nm_user: 'SELVI SEPTIANI PUTRI', pass: '813', sec_level: 9, kd_store: 'AM024', can_void: false },
+    { kd_user: '579', nm_user: 'DINDA AULIA NABILLAH', pass: '020505', sec_level: 99, kd_store: 'AM024', can_void: false },
+    { kd_user: '581', nm_user: 'ADRIEL PRANESA', pass: '1212', sec_level: 99, kd_store: 'AM024', can_void: false },
+    { kd_user: '418', nm_user: 'YUDI DWIRANTO', pass: '418', sec_level: 99, kd_store: 'AM024', can_void: true }
+  ];
+
+  const FALLBACK_RN = [
+    { kd_store: 'AM024', nama_store: 'AMANDAMART MD LANDEAN GIRANG', kd_supp: 'DCA01', nama_supp: 'DISTRIBUTION CENTER BANDUNG', faktur: 'T-L26-00367', faktur_do: 'DO12260069', no_lpb: 'AM024-L26-0034', tgl_tiba: 'Desember 8, 2026', plu: '10120317', barcode: '8992628510158', descp: 'PALMIA SACHET 200 GR_1C60P', qty_rec: 6, cost: 5462.47 },
+    { kd_store: 'AM024', nama_store: 'AMANDAMART MD LANDEAN GIRANG', kd_supp: 'DCA01', nama_supp: 'DISTRIBUTION CENTER BANDUNG', faktur: 'T-L26-00367', faktur_do: 'DO12260069', no_lpb: 'AM024-L26-0034', tgl_tiba: 'Desember 8, 2026', plu: '1012039', barcode: '8992826211017', descp: 'FILMA MARGARINE 200GR', qty_rec: 8, cost: 4819.82 },
+    { kd_store: 'AM024', nama_store: 'AMANDAMART MD LANDEAN GIRANG', kd_supp: 'DCA01', nama_supp: 'DISTRIBUTION CENTER BANDUNG', faktur: 'T-L26-00367', faktur_do: 'DO12260069', no_lpb: 'AM024-L26-0034', tgl_tiba: 'Desember 8, 2026', plu: '10510142', barcode: '089686010947', descp: 'INDOMIE GORENG SPC 85GR_1C40P', qty_rec: 32, cost: 2671.84 },
+    { kd_store: 'AM024', nama_store: 'AMANDAMART MD LANDEAN GIRANG', kd_supp: 'DCA01', nama_supp: 'DISTRIBUTION CENTER BANDUNG', faktur: 'T-L26-00367', faktur_do: 'DO12260069', no_lpb: 'AM024-L26-0034', tgl_tiba: 'Desember 8, 2026', plu: '10810224', barcode: '8999909096004', descp: 'SAMPOERNA A MILD 16S_1B10P', qty_rec: 6, cost: 35402.2 }
+  ];
+
+  // ============================================================================
+  // INIT & AUTH
+  // ============================================================================
+  window.addEventListener('DOMContentLoaded', () => {
+    updateGasBadge();
+    const savedSession = localStorage.getItem('CS77_ACTIVE_SESSION');
+    if (savedSession) SESSION_ITEMS = JSON.parse(savedSession);
+  });
+
+  function updateGasBadge() {
+    const el = document.getElementById('gasStatusBadge');
+    if (GAS_URL) {
+      el.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> GAS Terhubung`;
+    } else {
+      el.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span> Mode Offline / Demo`;
+    }
+  }
+
+  function showToast(msg, duration = 3000) {
+    const box = document.getElementById('toastBox');
+    box.textContent = msg;
+    box.classList.remove('hidden');
+    clearTimeout(box._t);
+    box._t = setTimeout(() => box.classList.add('hidden'), duration);
+  }
+
+  async function handleLogin(e) {
+    e.preventDefault();
+    const kd = document.getElementById('loginKode').value.trim();
+    const pw = document.getElementById('loginPass').value.trim();
+    const btn = document.getElementById('btnLoginSubmit');
+    btn.disabled = true;
+    btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> MEMVERIFIKASI...`;
+
+    try {
+      if (GAS_URL) {
+        const res = await fetch(GAS_URL, {
+          method: 'POST',
+          body: JSON.stringify({ action: 'login', kd_user: kd, pass: pw })
+        });
+        const json = await res.json();
+        if (json.status !== 'ok') throw new Error(json.message);
+        CURRENT_USER = json.user;
+      } else {
+        const u = FALLBACK_USERS.find(x => x.kd_user === kd && x.pass === pw);
+        if (!u) throw new Error('Kode User atau Password salah! (Coba 418 / 418)');
+        CURRENT_USER = u;
+      }
+
+      document.getElementById('headerStoreInfo').textContent = `${CURRENT_USER.kd_store} • ${CURRENT_USER.nm_user} (${CURRENT_USER.kd_user})`;
+      document.getElementById('viewLogin').classList.add('hidden');
+      document.getElementById('viewApp').classList.remove('hidden');
+      document.getElementById('bottomNav').classList.remove('hidden');
+      document.getElementById('btnLogout').classList.remove('hidden');
+
+      await loadMasterAndReceiveNotes();
+      showToast(`Selamat bertugas, ${CURRENT_USER.nm_user}!`);
+    } catch (err) {
+      alert(err.message);
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = `<i class="fa-solid fa-shield-halved"></i> MASUK APLIKASI`;
+    }
+  }
+
+  function logoutUser() {
+    if (!confirm('Keluar dari sesi petugas saat ini?')) return;
+    location.reload();
+  }
+
+  // ============================================================================
+  // LOAD MASTER DATA & RECEIVE NOTE
+  // ============================================================================
+  async function loadMasterAndReceiveNotes() {
+    showToast('Memuat Master Data & Receive Note...');
+    if (GAS_URL) {
+      try {
+        const res = await fetch(`${GAS_URL}?action=initData`);
+        const json = await res.json();
+        if (json.status === 'ok') {
+          RECEIVE_NOTES = json.receiveNotes;
+          MASTER_DATA = json.masterData;
+        }
+      } catch (e) {
+        console.warn('Gagal fetch GAS, pakai fallback:', e);
+        RECEIVE_NOTES = FALLBACK_RN;
+        MASTER_DATA = FALLBACK_RN.map(x => ({ ...x, isi2: 40, sat1: 'PCS', sat2: 'CRT' }));
+      }
+    } else {
+      RECEIVE_NOTES = FALLBACK_RN;
+      MASTER_DATA = FALLBACK_RN.map(x => ({ ...x, isi2: 40, sat1: 'PCS', sat2: 'CRT' }));
+    }
+
+    const lpbSet = [...new Set(RECEIVE_NOTES.map(r => String(r.no_lpb)))];
+    const sel = document.getElementById('selectNoLpb');
+    sel.innerHTML = lpbSet.map(lpb => `<option value="${lpb}">${lpb}</option>`).join('');
+    ACTIVE_LPB = lpbSet[0] || '';
+    await onChangeLpb();
+  }
+
+  async function onChangeLpb() {
+    ACTIVE_LPB = document.getElementById('selectNoLpb').value;
+    const rnList = RECEIVE_NOTES.filter(r => String(r.no_lpb) === ACTIVE_LPB);
+    if (rnList.length > 0) {
+      const first = rnList[0];
+      document.getElementById('lpbMetaInfo').innerHTML = `
+        <span><b>Faktur:</b> ${first.faktur}</span>
+        <span><b>DO:</b> ${first.faktur_do}</span>
+        <span><b>Supplier:</b> ${first.nama_supp}</span>
+      `;
+    }
+    await syncWithServer();
+  }
+
+  async function syncWithServer() {
+    const icon = document.getElementById('syncIcon');
+    icon.classList.add('fa-spin');
+    try {
+      if (GAS_URL && ACTIVE_LPB) {
+        const res = await fetch(`${GAS_URL}?action=getSession&no_lpb=${encodeURIComponent(ACTIVE_LPB)}`);
+        const json = await res.json();
+        if (json.status === 'ok') {
+          json.items.forEach(item => {
+            const key = item.plu || item.barcode;
+            SESSION_ITEMS[key] = item;
+          });
+          localStorage.setItem('CS77_ACTIVE_SESSION', JSON.stringify(SESSION_ITEMS));
+        }
+      }
+    } catch (e) {
+      console.warn('Sync offline mode:', e);
+    } finally {
+      icon.classList.remove('fa-spin');
+      renderReceivingList();
+    }
+  }
+
+  // ============================================================================
+  // EVALUASI 6 STATUS WARNA & RENDER LIST
+  // ============================================================================
+  function computeMergedItems() {
+    const rnList = RECEIVE_NOTES.filter(r => String(r.no_lpb) === ACTIVE_LPB);
+    const mergedMap = new Map();
+
+    // 1. Masukkan semua item dari RECEIVE NOTE terlebih dahulu
+    rnList.forEach(rn => {
+      const plu = String(rn.plu || '').trim();
+      const barcode = String(rn.barcode || '').trim();
+      const key = plu || barcode;
+      const md = MASTER_DATA.find(m => String(m.plu) === plu || (barcode && String(m.barcode) === barcode));
+      const scanned = SESSION_ITEMS[key];
+      const qtyFisik = scanned ? Number(scanned.qty_total) : 0;
+      const qtyRn = Number(rn.qty_rec || 0);
+
+      let status_code = 'NOT_DELIVERED';
+      let status_label = 'Tidak Terkirim';
+
+      if (!md) {
+        // Ada di Receive Note tapi tidak ada di Master Data -> Alokasi Produk Baru
+        status_code = 'NEW_ALLOC';
+        status_label = 'Alokasi Produk Baru';
+      } else if (qtyFisik === 0) {
+        status_code = 'NOT_DELIVERED';
+        status_label = 'Tidak Terkirim';
+      } else if (qtyFisik === qtyRn) {
+        status_code = 'MATCH';
+        status_label = 'Sesuai';
+      } else if (qtyFisik < qtyRn) {
+        status_code = 'SHORT';
+        status_label = 'Kurang Kirim';
+      } else {
+        status_code = 'OVER';
+        status_label = 'Lebih Kirim';
+      }
+
+      mergedMap.set(key, {
+        key,
+        plu,
+        barcode,
+        descp: rn.descp || (md ? md.descp : 'Produk Baru'),
+        qty_rn: qtyRn,
+        qty_fisik: qtyFisik,
+        isi2: md ? Number(md.isi2 || 1) : 1,
+        in_master: !!md,
+        in_rn: true,
+        status_code,
+        status_label,
+        counters: scanned ? scanned.counters : [],
+        photo_url: scanned ? scanned.photo_url : ''
+      });
+    });
+
+    // 2. Tambahkan item hasil scan yang TIDAK ada di Receive Note
+    Object.values(SESSION_ITEMS).forEach(sc => {
+      if (sc.no_lpb && sc.no_lpb !== ACTIVE_LPB) return;
+      const key = sc.plu || sc.barcode;
+      if (!mergedMap.has(key)) {
+        const md = MASTER_DATA.find(m => String(m.plu) === String(sc.plu) || String(m.barcode) === String(sc.barcode));
+        const status_code = md ? 'OVER' : 'UNREGISTERED';
+        const status_label = md ? 'Lebih Kirim (Non-RN)' : 'Tidak Terdaftar';
+        mergedMap.set(key, {
+          key,
+          plu: sc.plu || '-',
+          barcode: sc.barcode || '-',
+          descp: sc.descp || (md ? md.descp : 'BARANG TIDAK TERDAFTAR'),
+          qty_rn: 0,
+          qty_fisik: Number(sc.qty_total || 0),
+          isi2: md ? Number(md.isi2 || 1) : 1,
+          in_master: !!md,
+          in_rn: false,
+          status_code,
+          status_label,
+          counters: sc.counters || [],
+          photo_url: sc.photo_url || ''
+        });
+      }
+    });
+
+    return Array.from(mergedMap.values());
+  }
+
+  function renderReceivingList() {
+    const items = computeMergedItems();
+    const counts = { ALL: items.length, MATCH: 0, SHORT: 0, OVER: 0, NOT_DELIVERED: 0, OTHER: 0 };
+    let scannedSkuCount = 0;
+
+    items.forEach(it => {
+      if (it.qty_fisik > 0) scannedSkuCount++;
+      if (it.status_code === 'MATCH') counts.MATCH++;
+      else if (it.status_code === 'SHORT') counts.SHORT++;
+      else if (it.status_code === 'OVER') counts.OVER++;
+      else if (it.status_code === 'NOT_DELIVERED') counts.NOT_DELIVERED++;
+      else counts.OTHER++;
+    });
+
+    document.getElementById('cntALL').textContent = counts.ALL;
+    document.getElementById('cntMATCH').textContent = counts.MATCH;
+    document.getElementById('cntSHORT').textContent = counts.SHORT;
+    document.getElementById('cntOVER').textContent = counts.OVER;
+    document.getElementById('cntNOT_DELIVERED').textContent = counts.NOT_DELIVERED;
+    document.getElementById('cntOTHER').textContent = counts.OTHER;
+    document.getElementById('totalProgressText').textContent = `${scannedSkuCount} / ${items.length} SKU Dicek`;
+
+    const filtered = items.filter(it => {
+      if (CURRENT_FILTER === 'ALL') return true;
+      if (CURRENT_FILTER === 'OTHER') return it.status_code === 'NEW_ALLOC' || it.status_code === 'UNREGISTERED';
+      return it.status_code === CURRENT_FILTER;
+    });
+
+    const container = document.getElementById('itemListContainer');
+    container.innerHTML = filtered.map(it => {
+      const counterText = it.counters.length
+        ? it.counters.map(c => `${c.nm_user.split(' ')[0]}: ${c.qty}`).join(' | ')
+        : 'Belum dihitung';
+      return `
+        <div onclick="openQtyModalByKey('${it.key}')"
+          class="st-${it.status_code} rounded-2xl p-3.5 shadow-sm cursor-pointer active:scale-[0.99] transition">
+          <div class="flex items-start justify-between gap-2">
+            <div class="flex-1">
+              <div class="flex items-center gap-1.5 flex-wrap mb-1">
+                <span class="badge-${it.status_code} px-2 py-0.5 rounded-md text-[10px] font-black uppercase">${it.status_label}</span>
+                <span class="text-[11px] font-mono font-bold opacity-80">PLU: ${it.plu} • ${it.barcode}</span>
+              </div>
+              <p class="text-sm font-extrabold leading-snug">${it.descp}</p>
+              <p class="text-[11px] mt-1 opacity-80"><i class="fa-solid fa-users mr-1"></i>${counterText}</p>
+            </div>
+            <div class="text-right shrink-0 bg-white/80 px-3 py-1.5 rounded-xl border border-black/5">
+              <p class="text-[10px] font-bold uppercase opacity-70">Fisik / RN</p>
+              <p class="text-base font-black">${it.qty_fisik} <span class="text-xs font-semibold opacity-60">/ ${it.qty_rn}</span></p>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function setFilterStatus(st) {
+    CURRENT_FILTER = st;
+    renderReceivingList();
+  }
+
+  // ============================================================================
+  // KAMERA 1: REKAM VIDEO BUKTI BARANG DATANG
+  // ============================================================================
+  async function openVideoModal() {
+    document.getElementById('videoModal').classList.remove('hidden');
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } },
+        audio: true
+      });
+      document.getElementById('videoPreview').srcObject = stream;
+    } catch (err) {
+      alert('Gagal membuka kamera video: ' + err.message);
+    }
+  }
+
+  function closeVideoModal() {
+    const vid = document.getElementById('videoPreview');
+    if (vid.srcObject) {
+      vid.srcObject.getTracks().forEach(t => t.stop());
+      vid.srcObject = null;
+    }
+    clearInterval(REC_INTERVAL);
+    document.getElementById('videoModal').classList.add('hidden');
+  }
+
+  function startVideoRecording() {
+    const stream = document.getElementById('videoPreview').srcObject;
+    if (!stream) return;
+    RECORDED_CHUNKS = [];
+    MEDIA_RECORDER = new MediaRecorder(stream, { videoBitsPerSecond: 1200000 });
+    MEDIA_RECORDER.ondataavailable = e => { if (e.data.size > 0) RECORDED_CHUNKS.push(e.data); };
+    MEDIA_RECORDER.start(1000);
+
+    document.getElementById('btnStartRec').disabled = true;
+    document.getElementById('btnStopRec').disabled = false;
+    document.getElementById('recBadge').classList.remove('hidden');
+
+    let sec = 0;
+    REC_INTERVAL = setInterval(() => {
+      sec++;
+      const m = String(Math.floor(sec / 60)).padStart(2, '0');
+      const s = String(sec % 60).padStart(2, '0');
+      document.getElementById('recTimer').textContent = `${m}:${s}`;
+    }, 1000);
+  }
+
+  function stopAndUploadVideo() {
+    if (!MEDIA_RECORDER) return;
+    clearInterval(REC_INTERVAL);
+    document.getElementById('btnStopRec').innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> MENGUNGGAH...`;
+    document.getElementById('btnStopRec').disabled = true;
+
+    MEDIA_RECORDER.onstop = async () => {
+      const blob = new Blob(RECORDED_CHUNKS, { type: 'video/webm' });
+      const fileName = `VIDEO_DATANG_${ACTIVE_LPB}_${Date.now()}.webm`;
+      const base64 = await blobToBase64(blob);
+
+      if (GAS_URL) {
+        try {
+          const res = await fetch(GAS_URL, {
+            method: 'POST',
+            body: JSON.stringify({
+              action: 'uploadMedia',
+              subfolder: 'VIDEO_BARANG_DATANG',
+              fileName,
+              mimeType: 'video/webm',
+              base64Data: base64
+            })
+          });
+          const json = await res.json();
+          VIDEO_PROOF_URL = json.fileUrl || '#';
+        } catch (e) {
+          VIDEO_PROOF_URL = URL.createObjectURL(blob);
+        }
+      } else {
+        VIDEO_PROOF_URL = URL.createObjectURL(blob);
+      }
+
+      document.getElementById('videoProofBanner').classList.remove('hidden');
+      document.getElementById('videoProofMeta').textContent = `${fileName} • Oleh ${CURRENT_USER.nm_user}`;
+      document.getElementById('videoProofLink').href = VIDEO_PROOF_URL;
+      closeVideoModal();
+      showToast('Video pemeriksaan awal tersimpan ke Drive!');
+    };
+    MEDIA_RECORDER.stop();
+  }
+
+  // ============================================================================
+  // KAMERA 2: BARCODE SCANNER SENSITIF + PENCARIAN MANUAL
+  // ============================================================================
+  function openScanPanel() {
+    document.getElementById('scanPanel').classList.remove('hidden');
+    startBarcodeScanner();
+  }
+
+  function closeScanPanel() {
+    if (HTML5_SCANNER && HTML5_SCANNER.isScanning) {
+      HTML5_SCANNER.stop().catch(() => {});
+    }
+    document.getElementById('scanPanel').classList.add('hidden');
+  }
+
+  function startBarcodeScanner() {
+    if (!HTML5_SCANNER) {
+      HTML5_SCANNER = new Html5Qrcode('reader');
+    }
+    if (HTML5_SCANNER.isScanning) return;
+
+    HTML5_SCANNER.start(
+      { facingMode: 'environment' },
+      { fps: 15, qrbox: { width: 260, height: 140 }, aspectRatio: 1.5 },
+      (decodedText) => {
+        if (navigator.vibrate) navigator.vibrate(120);
+        HTML5_SCANNER.pause(true);
+        processScannedCode(decodedText.trim());
+      },
+      () => {}
+    ).catch(err => showToast('Kamera barcode tidak aktif: ' + err));
+  }
+
+  async function toggleTorch() {
+    if (!HTML5_SCANNER || !HTML5_SCANNER.isScanning) return;
+    TORCH_ON = !TORCH_ON;
+    try {
+      await HTML5_SCANNER.applyVideoConstraints({ advanced: [{ torch: TORCH_ON }] });
+    } catch (e) {
+      showToast('Flash tidak didukung perangkat ini');
+    }
+  }
+
+  function handleManualSearch(keyword, forceUnreg = false) {
+    const q = String(keyword || '').trim().toLowerCase();
+    const box = document.getElementById('manualSearchResults');
+    if (q.length < 2) {
+      box.classList.add('hidden');
+      return;
+    }
+
+    const rnMatches = RECEIVE_NOTES.filter(r =>
+      String(r.no_lpb) === ACTIVE_LPB &&
+      (String(r.barcode).toLowerCase().includes(q) ||
+       String(r.plu).toLowerCase().includes(q) ||
+       String(r.descp).toLowerCase().includes(q))
+    );
+
+    const mdMatches = MASTER_DATA.filter(m =>
+      String(m.barcode).toLowerCase().includes(q) ||
+      String(m.plu).toLowerCase().includes(q) ||
+      String(m.descp).toLowerCase().includes(q)
+    ).slice(0, 15);
+
+    const combined = new Map();
+    rnMatches.forEach(r => combined.set(String(r.plu || r.barcode), {
+      plu: String(r.plu), barcode: String(r.barcode), descp: r.descp, in_rn: true, in_master: true
+    }));
+    mdMatches.forEach(m => {
+      const k = String(m.plu || m.barcode);
+      if (!combined.has(k)) {
+        combined.set(k, { plu: String(m.plu), barcode: String(m.barcode), descp: m.descp, in_rn: false, in_master: true });
+      }
+    });
+
+    let html = Array.from(combined.values()).map(item => `
+      <button type="button" onclick="processScannedCode('${item.barcode || item.plu}')"
+        class="w-full text-left p-3 hover:bg-emerald-50 flex items-center justify-between">
+        <div>
+          <p class="text-xs font-extrabold text-slate-900">${item.descp}</p>
+          <p class="text-[11px] font-mono text-slate-500">PLU: ${item.plu} | Barcode: ${item.barcode}</p>
+        </div>
+        <span class="px-2 py-0.5 rounded text-[10px] font-bold ${item.in_rn ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-700'}">
+          ${item.in_rn ? 'Ada di RN' : 'Master Only'}
+        </span>
+      </button>
+    `).join('');
+
+    if (combined.size === 0 || forceUnreg) {
+      html += `
+        <button type="button" onclick="openUnregisteredModal('${keyword.trim()}')"
+          class="w-full text-left p-3 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs">
+          <i class="fa-solid fa-plus-circle mr-1 text-rose-600"></i>
+          Input sebagai Barang Tidak Terdaftar: "${keyword.trim()}"
+        </button>
+      `;
+    }
+
+    box.innerHTML = html;
+    box.classList.remove('hidden');
+  }
+
+  // ============================================================================
+  // LOGIKA PENGECEKAN PRODUK & MULTI-USER CONFLICT MODAL
+  // ============================================================================
+  function processScannedCode(code) {
+    document.getElementById('manualSearchResults').classList.add('hidden');
+    const rn = RECEIVE_NOTES.find(r =>
+      String(r.no_lpb) === ACTIVE_LPB &&
+      (String(r.barcode) === code || String(r.plu) === code)
+    );
+    const md = MASTER_DATA.find(m => String(m.barcode) === code || String(m.plu) === code);
+
+    if (!rn && !md) {
+      openUnregisteredModal(code);
+      return;
+    }
+
+    const plu = String((rn && rn.plu) || (md && md.plu) || '');
+    const barcode = String((rn && rn.barcode) || (md && md.barcode) || code);
+    const key = plu || barcode;
+
+    openQtyModal({
+      key,
+      plu,
+      barcode,
+      descp: (rn && rn.descp) || (md && md.descp),
+      qty_rn: rn ? Number(rn.qty_rec || 0) : 0,
+      isi2: md ? Number(md.isi2 || 1) : 1,
+      in_master: !!md,
+      in_rn: !!rn
+    });
+  }
+
+  function openQtyModalByKey(key) {
+    const all = computeMergedItems();
+    const item = all.find(x => x.key === key);
+    if (item) openQtyModal(item);
+  }
+
+  function openUnregisteredModal(rawCode) {
+    const namaBaru = prompt(`Barcode/Kode "${rawCode}" tidak ada di Master Data maupun Receive Note.\nMasukkan Nama Barang (opsional):`, `PRODUK BARU (${rawCode})`);
+    if (namaBaru === null) {
+      resumeScannerIfOpen();
+      return;
+    }
+    openQtyModal({
+      key: rawCode,
+      plu: 'UNREG',
+      barcode: rawCode,
+      descp: namaBaru.trim() || `PRODUK TIDAK TERDAFTAR (${rawCode})`,
+      qty_rn: 0,
+      isi2: 1,
+      in_master: false,
+      in_rn: false
+    });
+  }
+
+  function openQtyModal(item) {
+    SELECTED_ITEM = item;
+    UNREG_PHOTO_BASE64 = '';
+    document.getElementById('unregPhotoPreview').classList.add('hidden');
+    document.getElementById('unregPhotoInput').value = '';
+
+    const existing = SESSION_ITEMS[item.key];
+    const existingQty = existing ? Number(existing.qty_total || 0) : 0;
+
+    document.getElementById('modalProdName').textContent = item.descp;
+    document.getElementById('modalProdCodes').textContent = `PLU: ${item.plu} | Barcode: ${item.barcode}`;
+    document.getElementById('modalQtyRn').textContent = item.qty_rn;
+    document.getElementById('modalQtyExisting').textContent = existingQty;
+    document.getElementById('inputIsi2').value = item.isi2 || 1;
+    document.getElementById('inputCarton').value = 0;
+    document.getElementById('inputLoosePcs').value = 0;
+    document.getElementById('inputQtyFinal').value = '';
+
+    // Status Tag awal
+    const tag = document.getElementById('modalStatusTag');
+    if (!item.in_master && !item.in_rn) {
+      tag.className = 'inline-block px-2.5 py-0.5 rounded-full text-[11px] font-extrabold uppercase mb-1 badge-UNREGISTERED';
+      tag.textContent = 'Tidak Terdaftar (Wajib Foto)';
+      document.getElementById('unregisteredPhotoBox').classList.remove('hidden');
+    } else if (!item.in_master && item.in_rn) {
+      tag.className = 'inline-block px-2.5 py-0.5 rounded-full text-[11px] font-extrabold uppercase mb-1 badge-NEW_ALLOC';
+      tag.textContent = 'Alokasi Produk Baru';
+      document.getElementById('unregisteredPhotoBox').classList.add('hidden');
+    } else {
+      tag.className = 'inline-block px-2.5 py-0.5 rounded-full text-[11px] font-extrabold uppercase mb-1 bg-slate-800 text-white';
+      tag.textContent = 'Terdaftar di Master';
+      document.getElementById('unregisteredPhotoBox').classList.add('hidden');
+    }
+
+    // Cek apakah produk sudah pernah di-scan (oleh user sendiri atau User 1 / User 2)
+    const conflictBox = document.getElementById('conflictAlertBox');
+    const normalBtns = document.getElementById('normalActionBtns');
+    const conflictBtns = document.getElementById('conflictActionBtns');
+
+    if (existing && existingQty > 0) {
+      const otherUsers = (existing.counters || []).filter(c => c.kd_user !== CURRENT_USER.kd_user);
+      const historyStr = (existing.counters || []).map(c => `• ${c.nm_user}: ${c.qty} pcs`).join('\n');
+      document.getElementById('conflictTitle').textContent = otherUsers.length
+        ? `${otherUsers[0].nm_user} sudah input qty! Tambahkan atau Abaikan?`
+        : `Produk ini sudah Anda scan (${existingQty} pcs). Tambahkan atau Abaikan?`;
+      document.getElementById('conflictDetail').innerText = historyStr;
+
+      conflictBox.classList.remove('hidden');
+      normalBtns.classList.add('hidden');
+      conflictBtns.classList.remove('hidden');
+    } else {
+      conflictBox.classList.add('hidden');
+      normalBtns.classList.remove('hidden');
+      conflictBtns.classList.add('hidden');
+    }
+
+    document.getElementById('qtyModal').classList.remove('hidden');
+    setTimeout(() => document.getElementById('inputQtyFinal').focus(), 150);
+  }
+
+  function recalcFromCarton() {
+    const ctn = Number(document.getElementById('inputCarton').value || 0);
+    const isi = Number(document.getElementById('inputIsi2').value || 1);
+    const pcs = Number(document.getElementById('inputLoosePcs').value || 0);
+    document.getElementById('inputQtyFinal').value = (ctn * isi) + pcs;
+  }
+
+  function previewUnregPhoto(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      // Beri Watermark otomatis sebelum simpan
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        const maxW = 1024;
+        const scale = Math.min(1, maxW / img.width);
+        canvas.width = img.width * scale;
+        canvas.height = img.height * scale;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+        ctx.fillRect(0, canvas.height - 64, canvas.width, 64);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 16px sans-serif';
+        ctx.fillText(`${CURRENT_USER.kd_store} | ${SELECTED_ITEM.descp} (${SELECTED_ITEM.barcode})`, 14, canvas.height - 38);
+        ctx.font = '13px sans-serif';
+        ctx.fillText(`PIC: ${CURRENT_USER.nm_user} • ${new Date().toLocaleString('id-ID')}`, 14, canvas.height - 16);
+
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+        UNREG_PHOTO_BASE64 = dataUrl.split(',')[1];
+        const prev = document.getElementById('unregPhotoPreview');
+        prev.src = dataUrl;
+        prev.classList.remove('hidden');
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  async function confirmSaveQty(mode) {
+    const qtyInput = Number(document.getElementById('inputQtyFinal').value);
+    if (isNaN(qtyInput) || qtyInput <= 0) {
+      alert('Masukkan jumlah qty fisik yang valid (> 0)!');
+      return;
+    }
+
+    // Wajib foto jika produk tidak terdaftar (Abu-abu)
+    if (!SELECTED_ITEM.in_master && !SELECTED_ITEM.in_rn && !UNREG_PHOTO_BASE64 && !(SESSION_ITEMS[SELECTED_ITEM.key]?.photo_url)) {
+      alert('Produk tidak terdaftar di aplikasi! Wajib ambil foto produk terlebih dahulu.');
+      return;
+    }
+
+    let uploadedPhotoUrl = SESSION_ITEMS[SELECTED_ITEM.key]?.photo_url || '';
+    if (UNREG_PHOTO_BASE64 && GAS_URL) {
+      showToast('Mengunggah foto produk baru ke Google Drive...');
+      try {
+        const upRes = await fetch(GAS_URL, {
+          method: 'POST',
+          body: JSON.stringify({
+            action: 'uploadMedia',
+            subfolder: 'FOTO_PRODUK_TIDAK_TERDAFTAR',
+            fileName: `UNREG_${SELECTED_ITEM.barcode}_${Date.now()}.jpg`,
+            mimeType: 'image/jpeg',
+            base64Data: UNREG_PHOTO_BASE64
+          })
+        });
+        const upJson = await upRes.json();
+        uploadedPhotoUrl = upJson.fileUrl || '';
+      } catch (e) { console.warn(e); }
+    }
+
+    // Update Local State seketika
+    const existing = SESSION_ITEMS[SELECTED_ITEM.key];
+    let counters = (existing && mode === 'add') ? [...existing.counters] : [];
+    counters.push({
+      kd_user: CURRENT_USER.kd_user,
+      nm_user: CURRENT_USER.nm_user,
+      qty: qtyInput,
+      time: new Date().toLocaleTimeString('id-ID')
+    });
+    const totalBaru = counters.reduce((s, c) => s + Number(c.qty), 0);
+
+    SESSION_ITEMS[SELECTED_ITEM.key] = {
+      no_lpb: ACTIVE_LPB,
+      plu: SELECTED_ITEM.plu,
+      barcode: SELECTED_ITEM.barcode,
+      descp: SELECTED_ITEM.descp,
+      qty_rn: SELECTED_ITEM.qty_rn,
+      qty_total: totalBaru,
+      counters,
+      photo_url: uploadedPhotoUrl
+    };
+    localStorage.setItem('CS77_ACTIVE_SESSION', JSON.stringify(SESSION_ITEMS));
+
+    // Kirim ke GAS Backend agar User 2 langsung melihat perubahan
+    if (GAS_URL) {
+      fetch(GAS_URL, {
+        method: 'POST',
+        body: JSON.stringify({
+          action: 'saveScan',
+          mode,
+          no_lpb: ACTIVE_LPB,
+          plu: SELECTED_ITEM.plu,
+          barcode: SELECTED_ITEM.barcode,
+          descp: SELECTED_ITEM.descp,
+          qty_rn: SELECTED_ITEM.qty_rn,
+          qty_input: qtyInput,
+          in_master: SELECTED_ITEM.in_master,
+          in_rn: SELECTED_ITEM.in_rn,
+          photo_url: uploadedPhotoUrl,
+          user: CURRENT_USER
+        })
+      }).then(r => r.json()).then(j => {
+        if (j.status === 'ok') {
+          j.items.forEach(it => SESSION_ITEMS[it.plu || it.barcode] = it);
+          renderReceivingList();
+        }
+      }).catch(() => {});
+    }
+
+    closeQtyModal();
+    renderReceivingList();
+    showToast(`Tersimpan: ${SELECTED_ITEM.descp} (${totalBaru} pcs)`);
+  }
+
+  function closeQtyModal() {
+    document.getElementById('qtyModal').classList.add('hidden');
+    resumeScannerIfOpen();
+  }
+
+  function resumeScannerIfOpen() {
+    if (!document.getElementById('scanPanel').classList.contains('hidden') && HTML5_SCANNER) {
+      try { HTML5_SCANNER.resume(); } catch (e) {}
+    }
+  }
+
+  // ============================================================================
+  // EXPORT PDF & EXCEL + UPLOAD OTOMATIS KE GOOGLE DRIVE
+  // ============================================================================
+  async function exportReport(type, silentUpload = false) {
+    const items = computeMergedItems();
+    const rnMeta = RECEIVE_NOTES.find(r => String(r.no_lpb) === ACTIVE_LPB) || {};
+    const fileStamp = `${ACTIVE_LPB}_${new Date().toISOString().slice(0, 10)}`;
+
+    if (type === 'EXCEL') {
+      const rows = items.map((it, i) => ({
+        No: i + 1,
+        PLU: it.plu,
+        Barcode: it.barcode,
+        Nama_Produk: it.descp,
+        Qty_Receive_Note: it.qty_rn,
+        Qty_Fisik: it.qty_fisik,
+        Selisih: it.qty_fisik - it.qty_rn,
+        Status: it.status_label,
+        Penghitung: it.counters.map(c => `${c.nm_user}(${c.qty})`).join(', '),
+        Link_Foto: it.photo_url || '-'
+      }));
+      const ws = XLSX.utils.json_to_sheet(rows);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Hasil_Receiving');
+      const fileName = `RECEIVING_${fileStamp}.xlsx`;
+
+      if (!silentUpload) XLSX.writeFile(wb, fileName);
+
+      if (GAS_URL) {
+        const b64 = XLSX.write(wb, { bookType: 'xlsx', type: 'base64' });
+        const res = await fetch(GAS_URL, {
+          method: 'POST',
+          body: JSON.stringify({
+            action: 'uploadMedia',
+            subfolder: 'LAPORAN_EXCEL',
+            fileName,
+            mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            base64Data: b64
+          })
+        });
+        const json = await res.json();
+        if (!silentUpload) showToast('Excel tersimpan di perangkat & Google Drive!');
+        return json.fileUrl || '';
+      }
+      return '';
+    }
+
+    if (type === 'PDF') {
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF('p', 'mm', 'a4');
+      doc.setFontSize(14);
+      doc.text(`LAPORAN PENERIMAAN BARANG (RECEIVING AUDIT)`, 14, 15);
+      doc.setFontSize(9);
+      doc.text(`Toko: ${rnMeta.kd_store || 'AM024'} - ${rnMeta.nama_store || ''}`, 14, 21);
+      doc.text(`No LPB: ${ACTIVE_LPB} | Faktur: ${rnMeta.faktur || '-'} | Supplier: ${rnMeta.nama_supp || '-'}`, 14, 26);
+      doc.text(`PIC Utama: ${CURRENT_USER.nm_user} (${CURRENT_USER.kd_user}) | Waktu: ${new Date().toLocaleString('id-ID')}`, 14, 31);
+
+      doc.autoTable({
+        startY: 36,
+        head: [['No', 'PLU / Barcode', 'Nama Produk', 'RN', 'Fisik', 'Status', 'Penghitung']],
+        body: items.map((it, idx) => [
+          idx + 1,
+          `${it.plu}\n${it.barcode}`,
+          it.descp,
+          it.qty_rn,
+          it.qty_fisik,
+          it.status_label,
+          it.counters.map(c => `${c.nm_user.split(' ')[0]}:${c.qty}`).join(', ') || '-'
+        ]),
+        styles: { fontSize: 7.5, cellPadding: 2 },
+        headStyles: { fillColor: [15, 23, 42] }
+      });
+
+      const fileName = `RECEIVING_${fileStamp}.pdf`;
+      if (!silentUpload) doc.save(fileName);
+
+      if (GAS_URL) {
+        const pdfBase64 = doc.output('datauristring').split(',')[1];
+        const res = await fetch(GAS_URL, {
+          method: 'POST',
+          body: JSON.stringify({
+            action: 'uploadMedia',
+            subfolder: 'LAPORAN_PDF',
+            fileName,
+            mimeType: 'application/pdf',
+            base64Data: pdfBase64
+          })
+        });
+        const json = await res.json();
+        if (!silentUpload) showToast('PDF tersimpan di perangkat & Google Drive!');
+        return json.fileUrl || '';
+      }
+      return '';
+    }
+  }
+
+  async function finalizeAllToHistory() {
+    if (!confirm('Finalisasi penerimaan ini? Laporan PDF & Excel akan diunggah ke Google Drive dan dicatat ke History Log.')) return;
+    showToast('Memproses PDF, Excel, dan mengunggah ke Google Drive...', 5000);
+
+    const items = computeMergedItems();
+    const rnMeta = RECEIVE_NOTES.find(r => String(r.no_lpb) === ACTIVE_LPB) || {};
+    const pdfUrl = await exportReport('PDF', true);
+    const excelUrl = await exportReport('EXCEL', true);
+
+    const picSet = new Set([CURRENT_USER.nm_user]);
+    items.forEach(it => it.counters.forEach(c => picSet.add(c.nm_user)));
+
+    const payload = {
+      action: 'finalizeReceiving',
+      tanggal: new Date().toLocaleString('id-ID'),
+      kd_store: CURRENT_USER.kd_store,
+      no_lpb: ACTIVE_LPB,
+      faktur: rnMeta.faktur || '-',
+      supplier: rnMeta.nama_supp || '-',
+      pic_users: Array.from(picSet).join(', '),
+      video_url: VIDEO_PROOF_URL,
+      pdf_url: pdfUrl,
+      excel_url: excelUrl,
+      summary: {
+        total_rn: items.filter(i => i.in_rn).length,
+        total_scan: items.filter(i => i.qty_fisik > 0).length,
+        match: items.filter(i => i.status_code === 'MATCH').length,
+        short: items.filter(i => i.status_code === 'SHORT').length,
+        over: items.filter(i => i.status_code === 'OVER').length,
+        not_delivered: items.filter(i => i.status_code === 'NOT_DELIVERED').length,
+        new_alloc: items.filter(i => i.status_code === 'NEW_ALLOC').length,
+        unregistered: items.filter(i => i.status_code === 'UNREGISTERED').length
+      },
+      items
+    };
+
+    if (GAS_URL) {
+      await fetch(GAS_URL, { method: 'POST', body: JSON.stringify(payload) });
+    }
+    const localHist = JSON.parse(localStorage.getItem('CS77_HISTORY_LOCAL') || '[]');
+    localHist.unshift({ log_id: 'LOCAL-' + Date.now(), ...payload });
+    localStorage.setItem('CS77_HISTORY_LOCAL', JSON.stringify(localHist));
+
+    showToast('Selesai! Semua dokumen tersimpan di Google Drive & History Log.');
+    switchTab('history');
+  }
+
+  // ============================================================================
+  // HISTORY LOG TAB & CONFIG MODAL
+  // ============================================================================
+  function switchTab(tab) {
+    if (tab === 'work') {
+      document.getElementById('viewApp').classList.remove('hidden');
+      document.getElementById('viewHistory').classList.add('hidden');
+      document.getElementById('navWork').className = 'flex flex-col items-center text-emerald-700 font-extrabold text-xs';
+      document.getElementById('navHistory').className = 'flex flex-col items-center text-slate-400 font-bold text-xs';
+    } else {
+      document.getElementById('viewApp').classList.add('hidden');
+      document.getElementById('viewHistory').classList.remove('hidden');
+      document.getElementById('navHistory').className = 'flex flex-col items-center text-emerald-700 font-extrabold text-xs';
+      document.getElementById('navWork').className = 'flex flex-col items-center text-slate-400 font-bold text-xs';
+      loadHistoryLogs();
+    }
+  }
+
+  async function loadHistoryLogs() {
+    const container = document.getElementById('historyListContainer');
+    container.innerHTML = `<p class="text-center text-xs text-slate-500 py-6">Memuat riwayat...</p>`;
+    let logs = [];
+    if (GAS_URL) {
+      try {
+        const res = await fetch(`${GAS_URL}?action=getHistory`);
+        const json = await res.json();
+        if (json.status === 'ok') logs = json.logs;
+      } catch (e) {}
+    }
+    if (logs.length === 0) {
+      logs = JSON.parse(localStorage.getItem('CS77_HISTORY_LOCAL') || '[]');
+    }
+
+    if (logs.length === 0) {
+      container.innerHTML = `<div class="bg-white rounded-2xl p-6 text-center text-xs text-slate-500">Belum ada riwayat penerimaan barang.</div>`;
+      return;
+    }
+
+    container.innerHTML = logs.map(l => `
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-2.5">
+        <div class="flex items-start justify-between">
+          <div>
+            <span class="text-[10px] font-mono font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded">${l.log_id}</span>
+            <h4 class="text-sm font-black text-slate-900 mt-1">${l.no_lpb} • ${l.faktur}</h4>
+            <p class="text-[11px] text-slate-500">${l.tanggal} • PIC: ${l.pic_users}</p>
+          </div>
+        </div>
+        <div class="flex flex-wrap gap-1.5 text-[10px] font-bold">
+          <span class="px-2 py-1 rounded bg-green-100 text-green-900">Sesuai: ${l.sesuai ?? l.summary?.match ?? 0}</span>
+          <span class="px-2 py-1 rounded bg-yellow-100 text-yellow-900">Kurang: ${l.kurang ?? l.summary?.short ?? 0}</span>
+          <span class="px-2 py-1 rounded bg-blue-100 text-blue-900">Lebih: ${l.lebih ?? l.summary?.over ?? 0}</span>
+          <span class="px-2 py-1 rounded bg-red-100 text-red-900">Tdk Kirim: ${l.tidak_kirim ?? l.summary?.not_delivered ?? 0}</span>
+        </div>
+        <div class="flex gap-2 pt-1">
+          ${l.pdf_url ? `<a href="${l.pdf_url}" target="_blank" class="flex-1 py-2 rounded-xl bg-rose-50 text-rose-700 text-center text-xs font-extrabold border border-rose-200">Buka PDF</a>` : ''}
+          ${l.excel_url ? `<a href="${l.excel_url}" target="_blank" class="flex-1 py-2 rounded-xl bg-emerald-50 text-emerald-700 text-center text-xs font-extrabold border border-emerald-200">Buka Excel</a>` : ''}
+          ${l.video_url ? `<a href="${l.video_url}" target="_blank" class="flex-1 py-2 rounded-xl bg-indigo-50 text-indigo-700 text-center text-xs font-extrabold border border-indigo-200">Video</a>` : ''}
+        </div>
+      </div>
+    `).join('');
+  }
+
+  function openConfigModal() {
+    document.getElementById('gasUrlInput').value = GAS_URL;
+    document.getElementById('configModal').classList.remove('hidden');
+  }
+  function closeConfigModal() {
+    document.getElementById('configModal').classList.add('hidden');
+  }
+  function saveGasUrl() {
+    GAS_URL = document.getElementById('gasUrlInput').value.trim();
+    localStorage.setItem('CS77_GAS_URL', GAS_URL);
+    updateGasBadge();
+    closeConfigModal();
+    showToast('URL Google Apps Script tersimpan!');
+    if (CURRENT_USER) loadMasterAndReceiveNotes();
+  }
+
+  function blobToBase64(blob) {
+    return new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onloadend = () => resolve(reader.result.split(',')[1]);
+      reader.readAsDataURL(blob);
+    });
+  }
+</script>
+</body>
+</html>
