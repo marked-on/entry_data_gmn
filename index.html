@@ -1,100 +1,178 @@
-/** BARANG DATANG - Backend GAS. Deploy: Deploy > New deployment > Web app
- *  Execute as: Me | Who has access: Anyone. Salin URL /exec ke konstanta API di index.html */
-const CFG = {
-  // Asumsi urutan: 1=Master data, 2=Receive Note, 3=Master User. Tukar jika terbalik.
-  MASTER_ID: '10AmlchE4Hiv16_IdA4lR1YKTiMCmH4HqtiMJkOEzH3Q',
-  RN_ID: '1RQfrxvfhMt741rQuI1fS39aS31Ya5meUi4U81FFBf-c',
-  USER_ID: '1Xc3w285-yP1iGnU5Q8gDnaQresqyg98YfNPMM8qwx5M',
-  FOLDER_ID: '1NE5WBgUOMoRmb5k9ttOLlw5UPaBewHTc',
-  // Kata kunci nama kolom (huruf kecil). Sesuaikan jika header Anda berbeda.
-  K: { barcode: ['barcode'], plu: ['plu'], name: ['nama', 'name', 'desc'], qty: ['qty', 'jumlah'],
-       ucode: ['kode user', 'user', 'kode'], upass: ['pass'], uname: ['nama', 'name'] }
-};
-const LOG_HEAD = ['waktu','sesi','kode_user','nama_user','barcode','plu','nama_barang','qty_rn','qty','status','link_foto'];
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#12332e"><title>Barang Datang</title>
+<style>
+:root{--bg:#eef2ee;--ink:#12251f;--card:#fff;--line:#cfd9d2;--main:#12332e;--mut:#5b6e65;
+--ok:#16a34a;--less:#eab308;--more:#2563eb;--none:#dc2626;--new:#6ee7b7;--unreg:#9ca3af}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font:16px/1.4 system-ui,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+header{background:var(--main);color:#fff;padding:14px 16px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:5}
+header b{font-size:18px}header small{opacity:.8;display:block}
+main{padding:14px;max-width:560px;margin:auto}
+.btn{display:block;width:100%;min-height:56px;border:0;border-radius:14px;font:700 18px inherit;font-family:inherit;background:var(--main);color:#fff;margin:0 0 10px;touch-action:manipulation}
+.btn:active{transform:scale(.98)}.btn.alt{background:#fff;color:var(--main);border:2px solid var(--main)}
+.btn.red{background:var(--none)}.btn.grn{background:var(--ok)}.btn.sm{min-height:44px;font-size:15px}
+input{width:100%;min-height:52px;font-size:18px;padding:10px 14px;border:2px solid var(--line);border-radius:12px;margin:0 0 10px;background:#fff}
+input:focus,.btn:focus-visible{outline:3px solid #7dd3b8;outline-offset:1px}
+label{font-weight:600;font-size:14px;color:var(--mut)}
+.card{background:var(--card);border:1px solid var(--line);border-left:8px solid var(--unreg);border-radius:12px;padding:12px;margin:0 0 10px}
+.card h4{margin:0 0 2px;font-size:16px}.card p{margin:2px 0;color:var(--mut);font-size:14px}
+.tag{display:inline-block;color:#fff;font-weight:700;font-size:13px;padding:2px 10px;border-radius:99px}
+.ok{--c:var(--ok)}.less{--c:var(--less)}.more{--c:var(--more)}.none{--c:var(--none)}.new{--c:var(--new)}.unreg{--c:var(--unreg)}
+.card[class*=" "]{border-left-color:var(--c)}.tag{background:var(--c)}.less .tag,.new .tag{color:#12251f}
+#reader{width:100%;border-radius:14px;overflow:hidden;background:#000;min-height:220px;margin-bottom:10px}
+video{width:100%;border-radius:14px;background:#000}
+#sheet{position:fixed;inset:0;background:#0009;display:flex;align-items:flex-end;z-index:20}
+#sheet[hidden],[hidden]{display:none!important}
+#sheet>div{background:#fff;width:100%;max-height:92vh;overflow:auto;border-radius:20px 20px 0 0;padding:18px 16px calc(14px + env(safe-area-inset-bottom));max-width:560px;margin:auto}
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--main);color:#fff;padding:12px 18px;border-radius:12px;z-index:30;font-weight:600}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.big{font-size:22px;font-weight:800}
+.legend{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+</style></head><body>
+<header><div><b>Barang Datang</b><small id="who"></small></div><button class="btn sm alt" id="out" style="width:auto;margin:0;padding:0 14px" hidden>Keluar</button></header>
+<main>
+<section id="login"><h2>Masuk</h2><label>Kode user</label><input id="uc" autocapitalize="off" autocomplete="username"><label>Password</label><input id="up" type="password" autocomplete="current-password"><button class="btn" id="go">MASUK</button></section>
 
-function doPost(e) {
-  try {
-    const d = JSON.parse(e.postData.contents);
-    if (d.a === 'login') return out(login(d));
-    const u = JSON.parse(CacheService.getScriptCache().get('t_' + d.t) || 'null');
-    if (!u) return out({ err: 'Sesi habis, silakan login ulang.' });
-    const fn = { data: getData, save: save, log: getLog, upload: upload, exp: exportReport }[d.a];
-    if (!fn) return out({ err: 'Aksi tidak dikenal' });
-    return out(fn(d, u));
-  } catch (err) { return out({ err: String(err) }); }
-}
-function doGet() { return out({ ok: true }); }
-const out = o => ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+<section id="home" hidden>
+ <label>Sesi penerimaan</label><input id="sess">
+ <button class="btn" id="bVid">CEK BARANG DATANG</button>
+ <button class="btn grn" id="bScan">CEK BARANG</button>
+ <button class="btn alt" id="bSum">RINGKASAN HASIL</button>
+ <button class="btn alt" id="bHist">RIWAYAT LOG</button>
+</section>
 
-function table(id) {               // getDisplayValues = teks apa adanya (nol di depan aman)
-  const v = SpreadsheetApp.openById(id).getSheets()[0].getDataRange().getDisplayValues();
-  const h = v.shift().map(x => String(x).trim().toLowerCase());
-  return { h, v };
-}
-const col = (h, keys) => h.findIndex(x => keys.some(k => x.includes(k)));
-const S = x => String(x == null ? '' : x).trim();
+<section id="vid" hidden><h3>Rekam bukti pemeriksaan awal</h3><video id="pv" playsinline muted></video>
+ <p id="vs" style="color:var(--mut)"></p>
+ <button class="btn red" id="rec">MULAI REKAM</button><button class="btn alt" id="vback">KEMBALI</button></section>
 
-function login(d) {
-  const { h, v } = table(CFG.USER_ID), c = col(h, CFG.K.ucode), p = col(h, CFG.K.upass), n = col(h, CFG.K.uname);
-  const r = v.find(r => S(r[c]).toLowerCase() === S(d.code).toLowerCase() && S(r[p]) === S(d.pass));
-  if (!r) return { err: 'Kode user atau password salah.' };
-  const user = { code: S(r[c]), name: S(r[n]) || S(r[c]) }, t = Utilities.getUuid();
-  CacheService.getScriptCache().put('t_' + t, JSON.stringify(user), 21600);
-  return { t, user };
-}
+<section id="scan" hidden>
+ <div id="reader"></div>
+ <input id="man" placeholder="Ketik barcode / PLU / nama barang" enterkeyhint="search">
+ <button class="btn" id="find">CARI</button><button class="btn alt" id="sback">SELESAI SCAN</button>
+</section>
 
-function getData() {
-  const map = (id, withQty) => { const { h, v } = table(id), b = col(h, CFG.K.barcode), p = col(h, CFG.K.plu), n = col(h, CFG.K.name), q = col(h, CFG.K.qty);
-    return v.filter(r => S(r[b]) || S(r[p])).map(r => ({ barcode: S(r[b]), plu: S(r[p]), name: S(r[n]), qty: withQty ? Number(S(r[q])) || 0 : undefined })); };
-  return { master: map(CFG.MASTER_ID, false), rn: map(CFG.RN_ID, true) };
-}
+<section id="sum" hidden><div class="legend" id="lg"></div><div id="sl"></div>
+ <button class="btn grn" id="exp">SIMPAN PDF + EXCEL KE DRIVE</button><button class="btn alt" id="b2">KEMBALI</button></section>
+<section id="hist" hidden><div id="hl"></div><button class="btn alt" id="b3">KEMBALI</button></section>
+</main>
+<div id="sheet" hidden><div><div id="sb"></div><div id="sbtn" style="margin-top:12px"></div></div></div>
+<div id="toast" hidden></div>
 
-function logSheet() {
-  const P = PropertiesService.getScriptProperties();
-  let id = P.getProperty('LOG_ID'), ss;
-  if (id) ss = SpreadsheetApp.openById(id);
-  else {
-    ss = SpreadsheetApp.create('LOG_BARANG_DATANG');
-    DriveApp.getFileById(ss.getId()).moveTo(DriveApp.getFolderById(CFG.FOLDER_ID));
-    const sh = ss.getSheets()[0]; sh.appendRow(LOG_HEAD);
-    sh.getRange('E:F').setNumberFormat('@');           // barcode & PLU selalu teks
-    P.setProperty('LOG_ID', ss.getId());
-  }
-  return ss.getSheets()[0];
-}
-function save(d, u) {
-  const r = d.row, sh = logSheet(), lock = LockService.getScriptLock(); lock.waitLock(20000);
-  try {
-    sh.appendRow([new Date(), r.session, u.code, u.name, S(r.barcode), S(r.plu), r.name, r.rn == null ? '' : r.rn, r.qty, r.status, r.photo || '']);
-  } finally { lock.releaseLock(); }
-  return { ok: true };
-}
-function getLog(d) {
-  const v = logSheet().getDataRange().getDisplayValues(); v.shift();
-  const rows = v.map(r => ({ ts: r[0], session: r[1], user: r[2], uname: r[3], barcode: r[4], plu: r[5], name: r[6], rn: r[7], qty: Number(r[8]) || 0, status: r[9], photo: r[10] }));
-  return { log: d.all ? rows.slice(-300) : rows.filter(r => r.session === d.session) };
-}
+<script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script>
+const API='GANTI_DENGAN_URL_WEB_APP_GAS_(/exec)';
+const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const ST={ok:'Sesuai',less:'Kurang kirim',more:'Lebih kirim',none:'Tidak terkirim',new:'Alokasi baru',unreg:'Tidak terdaftar'};
+// Barcode SELALU teks; kunci pembanding membuang nol di depan agar 0899… == 899…
+const clean=v=>String(v??'').trim().replace(/\.0+$/,'').replace(/\s+/g,''), key=v=>clean(v).replace(/^0+/,'');
+let S={t:null,user:null,master:[],rn:[],log:[],mI:new Map(),rI:new Map(),all:new Map()};
+let sc=null,busy=false;
 
-function sessFolder(s) {
-  const root = DriveApp.getFolderById(CFG.FOLDER_ID), it = root.getFoldersByName(s);
-  return it.hasNext() ? it.next() : root.createFolder(s);
-}
-function upload(d, u) {             // foto/video bukti (base64) -> folder sesi di Drive
-  const blob = Utilities.newBlob(Utilities.base64Decode(d.b64), d.mime, d.name);
-  const f = sessFolder(d.session).createFile(blob);
-  f.setDescription('Diunggah oleh ' + u.code);
-  return { url: f.getUrl() };
-}
+async function api(a,d={}){const r=await fetch(API,{method:'POST',body:JSON.stringify({a,t:S.t,...d})});const j=await r.json();if(j.err)throw new Error(j.err);return j}
+function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(toast.i);toast.i=setTimeout(()=>t.hidden=true,2600)}
+function show(id){['login','home','vid','scan','sum','hist'].forEach(x=>$('#'+x).hidden=x!==id)}
+function sheet(html,btns){return new Promise(res=>{$('#sb').innerHTML=html;const bar=$('#sbtn');bar.innerHTML='';
+ btns.forEach(([t,v,c])=>{const b=document.createElement('button');b.className='btn '+(c||'');b.textContent=t;b.onclick=()=>{$('#sheet').hidden=true;res(v)};bar.append(b)});$('#sheet').hidden=false;const q=$('#q');if(q)setTimeout(()=>q.focus(),150)})}
 
-function exportReport(d, u) {       // rows (2D) dari aplikasi -> Spreadsheet -> XLSX + PDF di Drive
-  const ss = SpreadsheetApp.create('LAPORAN_' + d.session), sh = ss.getSheets()[0];
-  sh.getRange(1, 1, d.rows.length, d.rows[0].length).setNumberFormat('@').setValues(d.rows);
-  sh.getRange(1, 1, 1, d.rows[0].length).setFontWeight('bold').setBackground('#d9e6e0');
-  sh.setFrozenRows(1); SpreadsheetApp.flush();
-  const f = DriveApp.getFileById(ss.getId()), dir = sessFolder(d.session), tok = ScriptApp.getOAuthToken();
-  const get = fmt => UrlFetchApp.fetch('https://docs.google.com/spreadsheets/d/' + ss.getId() + '/export?format=' + fmt + (fmt === 'pdf' ? '&portrait=false&fitw=true' : ''), { headers: { Authorization: 'Bearer ' + tok } }).getBlob();
-  const x = dir.createFile(get('xlsx').setName('LAPORAN_' + d.session + '.xlsx'));
-  const p = dir.createFile(get('pdf').setName('LAPORAN_' + d.session + '.pdf'));
-  f.moveTo(dir);
-  return { xlsx: x.getUrl(), pdf: p.getUrl() };
-}
+function index(){S.mI=new Map();S.rI=new Map();S.all=new Map();
+ S.master.forEach(r=>{S.mI.set(key(r.barcode),r);if(r.plu)S.mI.set(key(r.plu),r)});
+ S.rn.forEach(r=>{S.rI.set(key(r.barcode),r);if(r.plu)S.rI.set(key(r.plu),r)});
+ [...S.master,...S.rn].forEach(r=>S.all.set(key(r.barcode)||key(r.plu),r))}
+const inM=r=>S.mI.has(key(r.barcode))||(r.plu&&S.mI.has(key(r.plu)));
+
+async function loadData(){const d=await api('data');S.master=d.master;S.rn=d.rn;index();S.log=(await api('log',{session:$('#sess').value})).log}
+
+$('#go').onclick=async()=>{try{$('#go').textContent='MEMERIKSA...';const r=await api('login',{code:$('#uc').value,pass:$('#up').value});
+ S.t=r.t;S.user=r.user;sessionStorage.s=JSON.stringify(r);await enter()}catch(e){toast(e.message)}finally{$('#go').textContent='MASUK'}};
+async function enter(){$('#who').textContent=S.user.name+' ('+S.user.code+')';$('#out').hidden=false;
+ $('#sess').value=localStorage.sess||'RCV-'+new Date().toISOString().slice(0,10);show('home');
+ try{await loadData()}catch(e){toast(e.message)}}
+$('#out').onclick=()=>{sessionStorage.clear();location.reload()};
+$('#sess').onchange=async()=>{localStorage.sess=$('#sess').value;try{S.log=(await api('log',{session:$('#sess').value})).log}catch(e){}};
+if(sessionStorage.s){try{const r=JSON.parse(sessionStorage.s);S.t=r.t;S.user=r.user;enter()}catch(e){}}
+
+/* ---- Video bukti ---- */
+let stream,mr,chunks=[];
+$('#bVid').onclick=async()=>{show('vid');$('#vs').textContent='';try{
+ stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1280},height:{ideal:720}},audio:true});
+ $('#pv').srcObject=stream;$('#pv').play()}catch(e){$('#vs').textContent='Kamera tidak bisa dibuka: '+e.message}};
+$('#rec').onclick=()=>{
+ if(mr&&mr.state==='recording'){mr.stop();return}
+ const mt=['video/mp4','video/webm;codecs=vp9','video/webm'].find(t=>MediaRecorder.isTypeSupported(t));
+ chunks=[];mr=new MediaRecorder(stream,{mimeType:mt,videoBitsPerSecond:1500000});
+ mr.ondataavailable=e=>chunks.push(e.data);
+ mr.onstop=async()=>{const blob=new Blob(chunks,{type:mt.split(';')[0]});$('#rec').disabled=true;$('#vs').textContent='Mengunggah video ke Drive...';
+  try{await up('video_'+Date.now()+(mt.includes('mp4')?'.mp4':'.webm'),blob);toast('Video tersimpan');stopStream();show('home')}
+  catch(e){$('#vs').textContent='Gagal unggah: '+e.message}$('#rec').disabled=false;$('#rec').textContent='MULAI REKAM'};
+ mr.start();$('#rec').textContent='STOP & SIMPAN';$('#vs').textContent='Merekam... maks. 60 detik';setTimeout(()=>mr.state==='recording'&&mr.stop(),60000)};
+function stopStream(){stream?.getTracks().forEach(t=>t.stop())}
+$('#vback').onclick=()=>{stopStream();show('home')};
+function b64(blob){return new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result.split(',')[1]);f.readAsDataURL(blob)})}
+async function up(name,blob){return (await api('upload',{name,mime:blob.type,b64:await b64(blob),session:$('#sess').value})).url}
+function shrink(file){return new Promise(res=>{const i=new Image();i.onload=()=>{const s=Math.min(1,1280/Math.max(i.width,i.height)),c=document.createElement('canvas');
+ c.width=i.width*s;c.height=i.height*s;c.getContext('2d').drawImage(i,0,0,c.width,c.height);c.toBlob(res,'image/jpeg',.85)};i.src=URL.createObjectURL(file)})}
+
+/* ---- Scan ---- */
+$('#bScan').onclick=async()=>{show('scan');busy=false;const F=Html5QrcodeSupportedFormats;
+ sc=sc||new Html5Qrcode('reader',{verbose:false,experimentalFeatures:{useBarCodeDetectorIfSupported:true},
+  formatsToSupport:[F.EAN_13,F.EAN_8,F.UPC_A,F.UPC_E,F.CODE_128,F.CODE_39,F.ITF]});
+ try{await sc.start({facingMode:'environment'},{fps:12,qrbox:{width:300,height:150}},t=>{if(busy)return;busy=true;navigator.vibrate?.(60);handle(t).finally(()=>busy=false)},()=>{})}
+ catch(e){toast('Kamera tidak bisa dibuka: '+e)}};
+async function stopScan(){try{if(sc?.isScanning)await sc.stop()}catch(e){}}
+$('#sback').onclick=async()=>{await stopScan();show('home')};
+$('#find').onclick=manual;$('#man').onkeydown=e=>e.key==='Enter'&&manual();
+async function manual(){const q=$('#man').value.trim();if(!q)return;const k=key(q),lq=q.toLowerCase();
+ let hit=S.all.get(k)||S.mI.get(k)||S.rI.get(k);
+ if(!hit){const L=[...S.all.values()].filter(r=>(r.name||'').toLowerCase().includes(lq)||key(r.barcode).includes(k)||key(r.plu)===k).slice(0,8);
+  if(!L.length){busy=true;await handle(q);busy=false;$('#man').value='';return}
+  const v=await sheet('<h3>Pilih barang</h3>',[...L.map(r=>[r.name+' • '+r.barcode,r]),['BATAL',null,'alt']]);if(!v)return;hit=v}
+ $('#man').value='';busy=true;await handle(hit.barcode||hit.plu);busy=false}
+
+function statusOf(o){const r=o.rn!=null;if(!r)return 'unreg';if(!inM(o))return o.tot>0?'new':'none';
+ if(o.tot===0)return 'none';return o.tot===o.rn?'ok':o.tot<o.rn?'less':'more'}
+
+async function handle(code){
+ const k=key(code),m=S.mI.get(k),r=S.rI.get(k),info=r||m||{barcode:clean(code),plu:'-',name:'(Belum terdaftar)'};
+ const sess=$('#sess').value,prior=S.log.filter(x=>x.session===sess&&key(x.barcode)===key(info.barcode));
+ if(prior.length){const lines=prior.map(x=>esc(x.uname||x.user)+': <b>'+x.qty+'</b>').join('<br>');
+  const mine=prior.some(x=>x.user===S.user.code);
+  const ans=await sheet('<h3>'+esc(info.name)+'</h3><p>'+(mine?'Produk ini sudah Anda scan.':'Produk ini sudah diinput penghitung lain.')+'</p><p>'+lines+'</p><p><b>Tambahkan qty baru?</b></p>',[['TAMBAH',1,'grn'],['ABAIKAN',0,'alt']]);
+  if(!ans)return}
+ const grey=!(m&&r),needPhoto=grey&&!prior.some(x=>x.photo);let file=null,qty;
+ for(;;){await sheet('<h3>'+esc(info.name)+'</h3><p>PLU: <b>'+esc(info.plu||'-')+'</b><br>Barcode: <b>'+esc(info.barcode)+'</b><br>Qty Receive Note: <b>'+(r?r.qty:'tidak ada')+'</b></p>'+
+   (grey?'<p style="color:var(--none);font-weight:700">'+(r?'Barang tidak ada di master data':'Barang tidak ada di Receive Note')+(needPhoto?'. Ambil foto produk.':'.')+'</p>':'')+
+   (needPhoto?'<input id="ph" type="file" accept="image/*" capture="environment">':'')+
+   '<label>Qty diterima</label><input id="q" type="number" inputmode="numeric" min="0" placeholder="0">',[['SIMPAN','s','grn'],['ABAIKAN','x','alt']]).then(v=>{qty=v});
+  if(qty==='x')return;const q=$('#q').value;if(q===''||+q<0||!Number.isInteger(+q)){toast('Isi qty dengan angka bulat');continue}
+  file=$('#ph')?.files[0];if(needPhoto&&!file){toast('Foto produk wajib diambil');continue}qty=+q;break}
+ let photo='';try{if(file)photo=await up('produk_'+key(info.barcode)+'_'+Date.now()+'.jpg',await shrink(file));
+  const tot=prior.reduce((a,x)=>a+x.qty,0)+qty,o={barcode:info.barcode,plu:info.plu,rn:r?r.qty:null,tot};
+  const status=statusOf(o),row={session:sess,barcode:clean(info.barcode),plu:clean(info.plu),name:info.name,rn:o.rn,qty,status,photo};
+  await api('save',{row});S.log.push({...row,user:S.user.code,uname:S.user.name,ts:new Date().toISOString()});
+  toast(ST[status]+' • total '+tot)}catch(e){toast('Gagal simpan: '+e.message)}}
+
+/* ---- Ringkasan ---- */
+function build(){const sess=$('#sess').value,by=new Map();
+ S.rn.forEach(r=>by.set(key(r.barcode),{...r,rn:r.qty,c:{}}));
+ S.log.filter(x=>x.session===sess).forEach(x=>{const k=key(x.barcode);let o=by.get(k);if(!o){o={barcode:x.barcode,plu:x.plu,name:x.name,rn:null,c:{}};by.set(k,o)}
+  o.c[x.uname||x.user]=(o.c[x.uname||x.user]||0)+x.qty});
+ return [...by.values()].map(o=>(o.tot=Object.values(o.c).reduce((a,b)=>a+b,0),o.st=statusOf(o),o))}
+$('#bSum').onclick=async()=>{try{S.log=(await api('log',{session:$('#sess').value})).log}catch(e){toast(e.message)}
+ $('#lg').innerHTML=Object.keys(ST).map(k=>`<span class="card ${k}" style="margin:0;padding:2px 8px;border-left-width:6px;font-size:13px">${ST[k]}</span>`).join('');
+ const R=build();$('#sl').innerHTML=R.map(o=>`<div class="card ${o.st}"><h4>${esc(o.name)}</h4><p>PLU ${esc(o.plu)} • ${esc(o.barcode)}</p>
+  <p>RN: <b>${o.rn??'-'}</b> • Diterima: <b>${o.tot}</b> <span class="tag">${ST[o.st]}</span></p>
+  <p>${Object.entries(o.c).map(([u,q])=>'Penghitung '+esc(u)+': '+q).join(' | ')||'Belum ada hitungan'}</p></div>`).join('')||'<p>Belum ada data.</p>';show('sum')};
+$('#b2').onclick=()=>show('home');$('#b3').onclick=()=>show('home');
+$('#exp').onclick=async()=>{const R=build(),users=[...new Set(R.flatMap(o=>Object.keys(o.c)))];
+ const rows=[['Barcode','PLU','Nama','Qty RN','Total diterima','Status',...users.map(u=>'Penghitung '+u)],...R.map(o=>[o.barcode,o.plu,o.name,o.rn??'',o.tot,ST[o.st],...users.map(u=>o.c[u]??'')])];
+ try{$('#exp').textContent='MENYIMPAN...';const r=await api('exp',{session:$('#sess').value,rows});
+  await sheet('<h3>Tersimpan di Google Drive</h3><p><a href="'+r.pdf+'" target="_blank">Buka PDF</a><br><a href="'+r.xlsx+'" target="_blank">Buka Excel</a></p>',[['TUTUP','x']])}
+ catch(e){toast(e.message)}finally{$('#exp').textContent='SIMPAN PDF + EXCEL KE DRIVE'}};
+
+/* ---- Riwayat ---- */
+$('#bHist').onclick=async()=>{try{const L=(await api('log',{all:true})).log.reverse();
+ $('#hl').innerHTML=L.map(x=>`<div class="card ${x.status}"><h4>${esc(x.name)} • ${x.qty}</h4><p>${esc(x.ts)} • ${esc(x.uname)} • ${esc(x.session)}</p>
+  <p><span class="tag">${ST[x.status]||esc(x.status)}</span> ${x.photo?`<a href="${esc(x.photo)}" target="_blank">Foto</a>`:''}</p></div>`).join('')||'<p>Belum ada riwayat.</p>';show('hist')}catch(e){toast(e.message)}};
+</script></body></html>
