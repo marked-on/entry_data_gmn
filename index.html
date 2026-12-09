@@ -50,7 +50,7 @@ body{display:flex;flex-direction:column;min-height:100vh}
 <div class="clk"><b id="clk"></b><small id="dt"></small></div></header>
 <nav id="nav" hidden><button class="btn sm alt" id="goHome">&#8962; BERANDA</button><button class="btn sm alt" id="out">KELUAR</button></nav>
 <main>
-<section id="login"><h2>Masuk</h2><label>Kode user</label><input id="uc" autocapitalize="off" autocomplete="username"><label>Password</label><input id="up" type="password" autocomplete="current-password"><button class="btn" id="go">MASUK</button></section>
+<section id="login"><h2>Masuk</h2><label>Kode user</label><input id="uc" autocapitalize="off" autocomplete="username"><label>Password</label><input id="up" type="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false"><button class="btn" id="go">MASUK</button><p id="lerr" style="color:var(--none);font-weight:700"></p></section>
 
 <section id="home" hidden>
  <label>Sesi penerimaan</label><input id="sess">
@@ -95,7 +95,7 @@ body{display:flex;flex-direction:column;min-height:100vh}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jsbarcode/3.11.6/JsBarcode.all.min.js"></script>
 <script>
-const API='  https://script.google.com/macros/s/AKfycbzDl4ElXG0KTvQ5vhOWSJOQp33cXou0tIYChsEdBXS4c-U129EYnT9BQ8duubnaPzyNUw/exec
+const API='https://script.google.com/macros/s/AKfycbzDl4ElXG0KTvQ5vhOWSJOQp33cXou0tIYChsEdBXS4c-U129EYnT9BQ8duubnaPzyNUw/exec
 ';
 const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const ST={ok:'Sesuai',less:'Kurang kirim',more:'Lebih kirim',none:'Tidak terkirim',new:'Alokasi baru',unreg:'Tidak terdaftar'};
@@ -104,7 +104,13 @@ const clean=v=>String(v??'').trim().replace(/\.0+$/,'').replace(/\s+/g,''), key=
 let S={t:null,user:null,master:[],rn:[],log:[],mI:new Map(),rI:new Map(),all:new Map()};
 let sc=null,busy=false;
 
-async function api(a,d={}){const r=await fetch(API,{method:'POST',body:JSON.stringify({a,t:S.t,...d})});const j=await r.json();if(j.err)throw new Error(j.err);return j}
+async function api(a,d={}){const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),45000);let r,tx;
+ try{r=await fetch(API,{method:'POST',body:JSON.stringify({a,t:S.t,...d}),signal:ctl.signal});tx=await r.text()}
+ catch(e){throw new Error(e.name==='AbortError'?'Koneksi terlalu lambat, coba lagi.':'Tidak bisa terhubung ke server ('+e.message+'). Cek sinyal, matikan VPN/hemat data, lalu coba lagi.')}
+ finally{clearTimeout(tm)}
+ let j;try{j=JSON.parse(tx)}catch(e){throw new Error('Respons server tidak valid (HTTP '+r.status+'). Cek URL API dan pastikan deployment diset Anyone.')}
+ if(j.err)throw new Error(j.err);return j}
+const nm=x=>(S.names||{})[x.user]||x.uname||x.user;
 function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(toast.i);toast.i=setTimeout(()=>t.hidden=true,2600)}
 let cur='login';
 function show(id,fromPop){
@@ -129,14 +135,15 @@ const inM=r=>S.mI.has(key(r.barcode))||(r.plu&&S.mI.has(key(r.plu)));
 
 async function loadData(){const d=await api('data');S.master=d.master;S.rn=d.rn;index();S.log=(await api('log',{session:$('#sess').value})).log}
 
-$('#go').onclick=async()=>{try{$('#go').textContent='MEMERIKSA...';const r=await api('login',{code:$('#uc').value,pass:$('#up').value});
- S.t=r.t;S.user=r.user;sessionStorage.s=JSON.stringify(r);await enter()}catch(e){toast(e.message)}finally{$('#go').textContent='MASUK'}};
-async function enter(){$('#who').textContent=S.user.name+' ('+S.user.code+')';$('#nav').hidden=false;
+$('#go').onclick=async()=>{$('#lerr').textContent='';try{$('#go').disabled=true;$('#go').textContent='MEMERIKSA...';const r=await api('login',{code:$('#uc').value.trim(),pass:$('#up').value.trim()});
+ S.t=r.t;S.user=r.user;S.names=r.names||{};sessionStorage.s=JSON.stringify(r);await enter()}catch(e){$('#lerr').textContent=e.message}finally{$('#go').disabled=false;$('#go').textContent='MASUK'}};
+$('#up').onkeydown=e=>e.key==='Enter'&&$('#go').click();
+async function enter(){$('#who').textContent=S.user.name;$('#nav').hidden=false;
  $('#sess').value=localStorage.sess||'RCV-'+new Date().toISOString().slice(0,10);show('home');
  try{await loadData();$('#who').textContent+=' • Master '+S.master.length+' • RN '+S.rn.length}catch(e){toast(e.message)}}
 $('#out').onclick=()=>{sessionStorage.clear();location.reload()};
 $('#sess').onchange=async()=>{localStorage.sess=$('#sess').value;try{S.log=(await api('log',{session:$('#sess').value})).log}catch(e){}};
-if(sessionStorage.s){try{const r=JSON.parse(sessionStorage.s);S.t=r.t;S.user=r.user;enter()}catch(e){}}
+if(sessionStorage.s){try{const r=JSON.parse(sessionStorage.s);S.t=r.t;S.user=r.user;S.names=r.names||{};enter()}catch(e){}}
 
 /* ---- Video bukti ---- */
 let stream,mr,chunks=[];
@@ -181,7 +188,7 @@ function statusOf(o){const r=o.rn!=null;if(!r)return 'unreg';if(!inM(o))return o
 async function handle(code){
  const k=key(code),m=S.mI.get(k),r=S.rI.get(k),info=r||m||{barcode:clean(code),plu:'-',name:'(Belum terdaftar)'};
  const sess=$('#sess').value,prior=S.log.filter(x=>x.session===sess&&key(x.barcode)===key(info.barcode));
- if(prior.length){const lines=prior.map(x=>esc(x.uname||x.user)+': <b>'+x.qty+'</b>').join('<br>');
+ if(prior.length){const lines=prior.map(x=>esc(nm(x))+': <b>'+x.qty+'</b>').join('<br>');
   const mine=prior.some(x=>x.user===S.user.code);
   const ans=await sheet('<h3>'+esc(info.name)+'</h3><p>'+(mine?'Produk ini sudah Anda scan.':'Produk ini sudah diinput penghitung lain.')+'</p><p>'+lines+'</p><p><b>Tambahkan qty baru?</b></p>',[['TAMBAH',1,'grn'],['ABAIKAN',0,'alt']]);
   if(!ans)return}
@@ -202,7 +209,7 @@ async function handle(code){
 function build(){const sess=$('#sess').value,by=new Map();
  S.rn.forEach(r=>by.set(key(r.barcode),{...r,rn:r.qty,c:{}}));
  S.log.filter(x=>x.session===sess).forEach(x=>{const k=key(x.barcode);let o=by.get(k);if(!o){o={barcode:x.barcode,plu:x.plu,name:x.name,rn:null,c:{}};by.set(k,o)}
-  o.c[x.uname||x.user]=(o.c[x.uname||x.user]||0)+x.qty});
+  const u=nm(x);o.c[u]=(o.c[u]||0)+x.qty});
  return [...by.values()].map(o=>(o.tot=Object.values(o.c).reduce((a,b)=>a+b,0),o.st=statusOf(o),o))}
 $('#bSum').onclick=async()=>{try{S.log=(await api('log',{session:$('#sess').value})).log}catch(e){toast(e.message)}
  $('#lg').innerHTML=Object.keys(ST).map(k=>`<span class="card ${k}" style="margin:0;padding:2px 8px;border-left-width:6px;font-size:13px">${ST[k]}</span>`).join('');
@@ -227,7 +234,7 @@ $('#pdf').onclick=async()=>{const btn=$('#pdf');btn.disabled=true;btn.textConten
  try{const R=build();if(!R.length){toast('Belum ada data untuk dicetak');return}
   const {jsPDF}=window.jspdf,doc=new jsPDF({orientation:'landscape',unit:'mm',format:'a4'}),sess=$('#sess').value,now=new Date(),p=n=>String(n).padStart(2,'0');
   const stamp=now.getFullYear()+p(now.getMonth()+1)+p(now.getDate())+p(now.getHours())+p(now.getMinutes()),noBA='BA'+stamp;
-  let users=[...new Set(S.log.filter(x=>x.session===sess).map(x=>x.uname||x.user))];if(!users.length)users=[S.user.name];
+  let users=[...new Set(S.log.filter(x=>x.session===sess).map(nm))];if(!users.length)users=[S.user.name];
   const lg=await logoData();let x0=10;
   if(lg){const h=16,w=Math.min(40,h*lg.w/lg.h);doc.addImage(lg.d,'PNG',10,8,w,h);x0=10+w+5}
   doc.setFont('helvetica','bold').setFontSize(16).text('BERITA ACARA PENERIMAAN BARANG',x0,15);
@@ -252,13 +259,13 @@ $('#pdf').onclick=async()=>{const btn=$('#pdf');btn.disabled=true;btn.textConten
    doc.setFont('helvetica','normal').text(g[1]||'(................................)',x+40,y+28,{align:'center'})});
   const n=doc.getNumberOfPages();
   for(let i=1;i<=n;i++){doc.setPage(i);doc.setFontSize(7).setTextColor(110).setFont('helvetica','normal');
-   doc.text('Dokumen '+noBA+'  |  Dicetak oleh '+S.user.name+' ('+S.user.code+')  |  Handcrafted by Andrew Dwiranto (Cah_Sragen_77, Indonesia)  |  (c) 2026',10,205);doc.text('Hal '+i+' / '+n,287,205,{align:'right'})}
+   doc.text('Dokumen '+noBA+'  |  Dicetak oleh '+S.user.name+'  |  Handcrafted by Andrew Dwiranto (Cah_Sragen_77, Indonesia)  |  (c) 2026',10,205);doc.text('Hal '+i+' / '+n,287,205,{align:'right'})}
   const fn='BA_'+sess.replace(/[^\w-]/g,'_')+'_'+stamp+'.pdf';doc.save(fn);
   try{await up(fn,doc.output('blob'));toast('PDF terunduh dan tersimpan di Drive')}catch(e){toast('PDF terunduh. Gagal ke Drive: '+e.message)}
  }catch(e){toast('Gagal membuat PDF: '+e.message)}finally{btn.disabled=false;btn.textContent='CETAK PDF'}};
 
 /* ---- Riwayat ---- */
 $('#bHist').onclick=async()=>{try{const L=(await api('log',{all:true})).log.reverse();
- $('#hl').innerHTML=L.map(x=>`<div class="card ${x.status}"><h4>${esc(x.name)} • ${x.qty}</h4><p>${esc(x.ts)} • ${esc(x.uname)} • ${esc(x.session)}</p>
+ $('#hl').innerHTML=L.map(x=>`<div class="card ${x.status}"><h4>${esc(x.name)} • ${x.qty}</h4><p>${esc(x.ts)} • ${esc(nm(x))} • ${esc(x.session)}</p>
   <p><span class="tag">${ST[x.status]||esc(x.status)}</span> ${x.photo?`<a href="${esc(x.photo)}" target="_blank">Foto</a>`:''}</p></div>`).join('')||'<p>Belum ada riwayat.</p>';show('hist')}catch(e){toast(e.message)}};
 </script></body></html>
