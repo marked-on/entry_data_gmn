@@ -43,6 +43,8 @@ body{display:flex;flex-direction:column;min-height:100vh}
 .tooltip{position:absolute;bottom:56px;left:50%;transform:translateX(-50%);background:#000;color:#fff;font-size:12px;padding:3px 8px;border-radius:6px;opacity:0;pointer-events:none;white-space:nowrap;transition:opacity .15s}
 .social-icon:hover .tooltip,.social-icon:focus-visible .tooltip{opacity:1}
 .footer-credits{font-size:13px;line-height:1.6}
+.dock{position:fixed;left:0;right:0;bottom:0;z-index:8;display:grid;grid-template-columns:1fr 1fr;gap:10px;max-width:560px;margin:0 auto;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:rgba(238,242,238,.96);backdrop-filter:blur(6px);border-top:1px solid var(--line);box-shadow:0 -6px 16px #0000001a}
+.dock .btn{margin:0;min-height:52px;font-size:16px}#sum{padding-bottom:84px}
 </style></head><body>
 <header><div class="hl"><img id="logo" src="logo.png" alt="Logo" onerror="this.style.display='none'"><div><b>Barang Datang</b><small id="who"></small></div></div>
 <div class="clk"><b id="clk"></b><small id="dt"></small></div></header>
@@ -69,7 +71,7 @@ body{display:flex;flex-direction:column;min-height:100vh}
 </section>
 
 <section id="sum" hidden><div class="legend" id="lg"></div><div id="sl"></div>
- <button class="btn" id="pdf">CETAK PDF BERITA ACARA</button><button class="btn grn" id="exp">SIMPAN EXCEL KE DRIVE</button><button class="btn alt" id="b2">KEMBALI</button></section>
+ <button class="btn alt" id="b2">KEMBALI</button><div class="dock"><button class="btn" id="pdf">CETAK PDF</button><button class="btn grn" id="exp">SIMPAN EXCEL</button></div></section>
 <section id="hist" hidden><div id="hl"></div><button class="btn alt" id="b3">KEMBALI</button></section>
 </main>
 <footer class="social-footer-container">
@@ -93,7 +95,8 @@ body{display:flex;flex-direction:column;min-height:100vh}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jsbarcode/3.11.6/JsBarcode.all.min.js"></script>
 <script>
-const API='https://script.google.com/macros/s/AKfycbzDl4ElXG0KTvQ5vhOWSJOQp33cXou0tIYChsEdBXS4c-U129EYnT9BQ8duubnaPzyNUw/exec';
+const API='  https://script.google.com/macros/s/AKfycbzDl4ElXG0KTvQ5vhOWSJOQp33cXou0tIYChsEdBXS4c-U129EYnT9BQ8duubnaPzyNUw/exec
+';
 const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const ST={ok:'Sesuai',less:'Kurang kirim',more:'Lebih kirim',none:'Tidak terkirim',new:'Alokasi baru',unreg:'Tidak terdaftar'};
 // Barcode SELALU teks; kunci pembanding membuang nol di depan agar 0899… == 899…
@@ -211,7 +214,7 @@ $('#exp').onclick=async()=>{const R=build(),users=[...new Set(R.flatMap(o=>Objec
  const rows=[['Barcode','PLU','Nama','Qty RN','Total diterima','Status',...users.map(u=>'Penghitung '+u)],...R.map(o=>[o.barcode,o.plu,o.name,o.rn??'',o.tot,ST[o.st],...users.map(u=>o.c[u]??'')])];
  try{$('#exp').textContent='MENYIMPAN...';const r=await api('exp',{session:$('#sess').value,rows});
   await sheet('<h3>Tersimpan di Google Drive</h3><p><a href="'+r.pdf+'" target="_blank">Buka PDF</a><br><a href="'+r.xlsx+'" target="_blank">Buka Excel</a></p>',[['TUTUP','x']])}
- catch(e){toast(e.message)}finally{$('#exp').textContent='SIMPAN EXCEL KE DRIVE'}};
+ catch(e){toast(e.message)}finally{$('#exp').textContent='SIMPAN EXCEL'}};
 
 /* ---- PDF Berita Acara ---- */
 const RGB={ok:[22,163,74],less:[234,179,8],more:[37,99,235],none:[220,38,38],new:[110,231,183],unreg:[156,163,175]};
@@ -252,7 +255,7 @@ $('#pdf').onclick=async()=>{const btn=$('#pdf');btn.disabled=true;btn.textConten
    doc.text('Dokumen '+noBA+'  |  Dicetak oleh '+S.user.name+' ('+S.user.code+')  |  Handcrafted by Andrew Dwiranto (Cah_Sragen_77, Indonesia)  |  (c) 2026',10,205);doc.text('Hal '+i+' / '+n,287,205,{align:'right'})}
   const fn='BA_'+sess.replace(/[^\w-]/g,'_')+'_'+stamp+'.pdf';doc.save(fn);
   try{await up(fn,doc.output('blob'));toast('PDF terunduh dan tersimpan di Drive')}catch(e){toast('PDF terunduh. Gagal ke Drive: '+e.message)}
- }catch(e){toast('Gagal membuat PDF: '+e.message)}finally{btn.disabled=false;btn.textContent='CETAK PDF BERITA ACARA'}};
+ }catch(e){toast('Gagal membuat PDF: '+e.message)}finally{btn.disabled=false;btn.textContent='CETAK PDF'}};
 
 /* ---- Riwayat ---- */
 $('#bHist').onclick=async()=>{try{const L=(await api('log',{all:true})).log.reverse();
