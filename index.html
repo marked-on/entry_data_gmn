@@ -88,7 +88,7 @@ $('#go').onclick=async()=>{try{$('#go').textContent='MEMERIKSA...';const r=await
  S.t=r.t;S.user=r.user;sessionStorage.s=JSON.stringify(r);await enter()}catch(e){toast(e.message)}finally{$('#go').textContent='MASUK'}};
 async function enter(){$('#who').textContent=S.user.name+' ('+S.user.code+')';$('#out').hidden=false;
  $('#sess').value=localStorage.sess||'RCV-'+new Date().toISOString().slice(0,10);show('home');
- try{await loadData()}catch(e){toast(e.message)}}
+ try{await loadData();$('#who').textContent+=' • Master '+S.master.length+' • RN '+S.rn.length}catch(e){toast(e.message)}}
 $('#out').onclick=()=>{sessionStorage.clear();location.reload()};
 $('#sess').onchange=async()=>{localStorage.sess=$('#sess').value;try{S.log=(await api('log',{session:$('#sess').value})).log}catch(e){}};
 if(sessionStorage.s){try{const r=JSON.parse(sessionStorage.s);S.t=r.t;S.user=r.user;enter()}catch(e){}}
@@ -163,7 +163,7 @@ $('#bSum').onclick=async()=>{try{S.log=(await api('log',{session:$('#sess').valu
  $('#lg').innerHTML=Object.keys(ST).map(k=>`<span class="card ${k}" style="margin:0;padding:2px 8px;border-left-width:6px;font-size:13px">${ST[k]}</span>`).join('');
  const R=build();$('#sl').innerHTML=R.map(o=>`<div class="card ${o.st}"><h4>${esc(o.name)}</h4><p>PLU ${esc(o.plu)} • ${esc(o.barcode)}</p>
   <p>RN: <b>${o.rn??'-'}</b> • Diterima: <b>${o.tot}</b> <span class="tag">${ST[o.st]}</span></p>
-  <p>${Object.entries(o.c).map(([u,q])=>'Penghitung '+esc(u)+': '+q).join(' | ')||'Belum ada hitungan'}</p></div>`).join('')||'<p>Belum ada data.</p>';show('sum')};
+  <p>${Object.entries(o.c).map(([u,q])=>'Penghitung '+esc(u)+': '+q).join(' | ')||'Belum ada hitungan'}</p></div>`).join('')||'<p>Belum ada data. Master: '+S.master.length+', RN: '+S.rn.length+'. Jika RN = 0, data Receive Note belum terbaca.</p>';show('sum')};
 $('#b2').onclick=()=>show('home');$('#b3').onclick=()=>show('home');
 $('#exp').onclick=async()=>{const R=build(),users=[...new Set(R.flatMap(o=>Object.keys(o.c)))];
  const rows=[['Barcode','PLU','Nama','Qty RN','Total diterima','Status',...users.map(u=>'Penghitung '+u)],...R.map(o=>[o.barcode,o.plu,o.name,o.rn??'',o.tot,ST[o.st],...users.map(u=>o.c[u]??'')])];
