@@ -53,11 +53,13 @@ body{display:flex;flex-direction:column;min-height:100vh}
 <section id="login"><h2>Masuk</h2><label>Kode user</label><input id="uc" autocapitalize="off" autocomplete="username"><label>Password</label><input id="up" type="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false"><button class="btn" id="go">MASUK</button><p id="lerr" style="color:var(--none);font-weight:700"></p></section>
 
 <section id="home" hidden>
- <label>Sesi penerimaan</label><input id="sess">
- <button class="btn" id="bVid">CEK BARANG DATANG</button>
- <button class="btn grn" id="bScan">CEK BARANG</button>
- <button class="btn alt" id="bSum">RINGKASAN HASIL</button>
- <button class="btn alt" id="bHist">RIWAYAT LOG</button>
+ <div id="sbar" class="card unreg"><h4 id="st1"></h4><p id="st2"></p></div>
+ <input id="sess" readonly hidden>
+ <div id="boxNone" hidden><label>Keterangan sesi (opsional)</label><input id="sname" placeholder="mis. nama supplier / no. faktur"><button class="btn grn" id="bStart">MULAI KERJA</button></div>
+ <div id="boxOn" hidden><button class="btn" id="bVid">CEK BARANG DATANG</button><button class="btn grn" id="bScan">CEK BARANG</button></div>
+ <div id="boxAny" hidden><button class="btn alt" id="bSum">RINGKASAN HASIL</button><button class="btn alt" id="bHist">RIWAYAT LOG</button></div>
+ <div id="boxOn2" hidden><button class="btn red" id="bEnd">AKHIRI KERJA</button></div>
+ <div id="boxEnd" hidden><button class="btn red" id="bReset">RESET UNTUK HARI BERIKUTNYA</button></div>
 </section>
 
 <section id="vid" hidden><h3>Rekam bukti pemeriksaan awal</h3><video id="pv" playsinline muted></video>
@@ -119,7 +121,7 @@ function show(id,fromPop){
  if(!fromPop&&id!=='login'&&location.hash!=='#'+id)history.pushState(null,'','#'+id);scrollTo(0,0)}
 // Tombol Back HP/browser kembali ke beranda, bukan keluar ke login
 addEventListener('popstate',()=>{if(!S.t)return;const id=location.hash.slice(1);show(['vid','scan','sum','hist'].includes(id)?id:'home',true)});
-$('#goHome').onclick=()=>show('home');
+$('#goHome').onclick=()=>{show('home');refreshSesi().catch(()=>{})};
 function tick(){const n=new Date();$('#clk').textContent=n.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).replace(/\./g,':');
  $('#dt').textContent=n.toLocaleDateString('id-ID',{weekday:'short',day:'numeric',month:'short',year:'numeric'})}
 tick();setInterval(tick,1000);
@@ -138,11 +140,31 @@ $('#go').onclick=async()=>{$('#lerr').textContent='';try{$('#go').disabled=true;
  S.t=r.t;S.user=r.user;S.names=r.names||{};sessionStorage.s=JSON.stringify(r);await enter()}catch(e){$('#lerr').textContent=e.message}finally{$('#go').disabled=false;$('#go').textContent='MASUK'}};
 $('#up').onkeydown=e=>e.key==='Enter'&&$('#go').click();
 async function enter(){$('#who').textContent=S.user.name;$('#nav').hidden=false;
- $('#sess').value=localStorage.sess||'RCV-'+new Date().toISOString().slice(0,10);show('home');
- try{await loadData();$('#who').textContent+=' • Master '+S.master.length+' • RN '+S.rn.length}catch(e){toast(e.message)}}
+ show('home');
+ try{await refreshSesi();await loadData();$('#who').textContent+=' • Master '+S.master.length+' • RN '+S.rn.length}catch(e){toast(e.message)}}
 $('#out').onclick=()=>{sessionStorage.clear();location.reload()};
 $('#sess').onchange=async()=>{localStorage.sess=$('#sess').value;try{S.log=(await api('log',{session:$('#sess').value})).log}catch(e){}};
 if(sessionStorage.s){try{const r=JSON.parse(sessionStorage.s);S.t=r.t;S.user=r.user;S.names=r.names||{};enter()}catch(e){}}
+
+/* ---- Sesi kerja: mulai / akhiri / reset ---- */
+const fmt=t=>new Date(t).toLocaleString('id-ID',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',hour12:false}).replace(/\./g,':');
+async function refreshSesi(){const r=await api('sesi');S.sesi=r.sesi;$('#sess').value=r.sesi?r.sesi.id:'';renderHome()}
+function renderHome(){const s=S.sesi,on=s&&!s.end,end=s&&s.end;
+ $('#boxNone').hidden=!!s;$('#boxOn').hidden=$('#boxOn2').hidden=!on;$('#boxAny').hidden=!s;$('#boxEnd').hidden=!end;
+ $('#sbar').className='card '+(on?'ok':end?'less':'unreg');
+ $('#st1').textContent=on?'Sesi kerja AKTIF':end?'Sesi kerja SELESAI':'Belum ada sesi kerja';
+ $('#st2').textContent=on?s.id+' • mulai '+fmt(s.start)+' oleh '+s.byName:end?s.id+' • selesai '+fmt(s.end)+' oleh '+s.endName:'Tekan MULAI KERJA untuk memulai penerimaan barang.'}
+$('#bStart').onclick=async()=>{try{const r=await api('mulai',{label:$('#sname').value.trim()});S.sesi=r.sesi;$('#sess').value=r.sesi.id;S.log=[];renderHome();await loadData();renderHome();toast('Sesi kerja dimulai')}
+ catch(e){toast(e.message);try{await refreshSesi()}catch(_){}}};
+$('#bEnd').onclick=async()=>{const v=await sheet('<h3>Akhiri kerja?</h3><p>Setelah diakhiri, scan tidak bisa ditambah lagi. Disarankan mencetak PDF dan Excel dulu agar tersimpan di Drive.</p>',
+  [['CETAK PDF + EXCEL, LALU AKHIRI','full','grn'],['AKHIRI SAJA','end'],['BATAL',null,'alt']]);if(!v)return;
+ try{if(v==='full'){S.log=(await api('log',{session:$('#sess').value})).log;await $('#pdf').onclick();await $('#exp').onclick()}
+  const r=await api('akhiri');S.sesi=r.sesi;renderHome();toast('Sesi kerja diakhiri')}catch(e){toast(e.message)}};
+$('#bReset').onclick=async()=>{const v=await sheet('<h3>Reset untuk hari berikutnya?</h3><p>Sesi <b>'+esc(S.sesi.id)+'</b> ditutup dan memori aplikasi dikosongkan, lalu data Master dan Receive Note dimuat ulang. Data tetap aman di Google Drive dan LOG_BARANG_DATANG.</p>',
+  [['YA, RESET','y','red'],['BATAL',null,'alt']]);if(v!=='y')return;
+ try{await api('reset');S.sesi=null;S.log=[];S.master=[];S.rn=[];index();$('#sess').value='';$('#sname').value='';renderHome();
+  toast('Reset selesai, memuat data terbaru...');await loadData();$('#who').textContent=S.user.name+' • Master '+S.master.length+' • RN '+S.rn.length;toast('Siap untuk sesi berikutnya')}
+ catch(e){toast(e.message)}};
 
 /* ---- Video bukti ---- */
 let stream,mr,chunks=[];
