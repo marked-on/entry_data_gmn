@@ -69,7 +69,7 @@ body{display:flex;flex-direction:column;min-height:100vh}
 </section>
 
 <section id="sum" hidden><div class="legend" id="lg"></div><div id="sl"></div>
- <button class="btn grn" id="exp">SIMPAN PDF + EXCEL KE DRIVE</button><button class="btn alt" id="b2">KEMBALI</button></section>
+ <button class="btn" id="pdf">CETAK PDF BERITA ACARA</button><button class="btn grn" id="exp">SIMPAN EXCEL KE DRIVE</button><button class="btn alt" id="b2">KEMBALI</button></section>
 <section id="hist" hidden><div id="hl"></div><button class="btn alt" id="b3">KEMBALI</button></section>
 </main>
 <footer class="social-footer-container">
@@ -89,6 +89,9 @@ body{display:flex;flex-direction:column;min-height:100vh}
 <div id="toast" hidden></div>
 
 <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jsbarcode/3.11.6/JsBarcode.all.min.js"></script>
 <script>
 const API='https://script.google.com/macros/s/AKfycbzDl4ElXG0KTvQ5vhOWSJOQp33cXou0tIYChsEdBXS4c-U129EYnT9BQ8duubnaPzyNUw/exec';
 const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -208,7 +211,48 @@ $('#exp').onclick=async()=>{const R=build(),users=[...new Set(R.flatMap(o=>Objec
  const rows=[['Barcode','PLU','Nama','Qty RN','Total diterima','Status',...users.map(u=>'Penghitung '+u)],...R.map(o=>[o.barcode,o.plu,o.name,o.rn??'',o.tot,ST[o.st],...users.map(u=>o.c[u]??'')])];
  try{$('#exp').textContent='MENYIMPAN...';const r=await api('exp',{session:$('#sess').value,rows});
   await sheet('<h3>Tersimpan di Google Drive</h3><p><a href="'+r.pdf+'" target="_blank">Buka PDF</a><br><a href="'+r.xlsx+'" target="_blank">Buka Excel</a></p>',[['TUTUP','x']])}
- catch(e){toast(e.message)}finally{$('#exp').textContent='SIMPAN PDF + EXCEL KE DRIVE'}};
+ catch(e){toast(e.message)}finally{$('#exp').textContent='SIMPAN EXCEL KE DRIVE'}};
+
+/* ---- PDF Berita Acara ---- */
+const RGB={ok:[22,163,74],less:[234,179,8],more:[37,99,235],none:[220,38,38],new:[110,231,183],unreg:[156,163,175]};
+function bcImg(code){const v=clean(code),c=document.createElement('canvas');let f='CODE128';
+ if(/^\d{13}$/.test(v))f='EAN13';else if(/^\d{8}$/.test(v))f='EAN8';else if(/^\d{12}$/.test(v))f='UPC';
+ for(const fm of [f,'CODE128']){try{JsBarcode(c,v,{format:fm,width:3,height:80,displayValue:false,margin:14});return{d:c.toDataURL('image/png'),r:c.width/c.height}}catch(e){}}return null}
+function logoData(){return new Promise(r=>{const i=$('#logo');if(!i||!i.naturalWidth)return r(null);const c=document.createElement('canvas');c.width=i.naturalWidth;c.height=i.naturalHeight;
+ c.getContext('2d').drawImage(i,0,0);try{r({d:c.toDataURL('image/png'),w:c.width,h:c.height})}catch(e){r(null)}})}
+$('#pdf').onclick=async()=>{const btn=$('#pdf');btn.disabled=true;btn.textContent='MEMBUAT PDF...';
+ try{const R=build();if(!R.length){toast('Belum ada data untuk dicetak');return}
+  const {jsPDF}=window.jspdf,doc=new jsPDF({orientation:'landscape',unit:'mm',format:'a4'}),sess=$('#sess').value,now=new Date(),p=n=>String(n).padStart(2,'0');
+  const stamp=now.getFullYear()+p(now.getMonth()+1)+p(now.getDate())+p(now.getHours())+p(now.getMinutes()),noBA='BA'+stamp;
+  let users=[...new Set(S.log.filter(x=>x.session===sess).map(x=>x.uname||x.user))];if(!users.length)users=[S.user.name];
+  const lg=await logoData();let x0=10;
+  if(lg){const h=16,w=Math.min(40,h*lg.w/lg.h);doc.addImage(lg.d,'PNG',10,8,w,h);x0=10+w+5}
+  doc.setFont('helvetica','bold').setFontSize(16).text('BERITA ACARA PENERIMAAN BARANG',x0,15);
+  doc.setFont('helvetica','normal').setFontSize(9).text('Sesi: '+sess+'   |   Tanggal: '+now.toLocaleDateString('id-ID',{dateStyle:'full'})+'   |   Jam: '+p(now.getHours())+':'+p(now.getMinutes()),x0,21);
+  doc.text('Penerima: '+users.join(', '),x0,26);
+  const nb=bcImg(noBA);if(nb){const w=44;doc.addImage(nb.d,'PNG',243,7,w,w/nb.r);doc.setFontSize(7).text(noBA,265,7+w/nb.r+3,{align:'center'})}
+  const cnt={};R.forEach(o=>cnt[o.st]=(cnt[o.st]||0)+1);let cx=10;
+  Object.keys(ST).forEach(k=>{doc.setFillColor(...RGB[k]);doc.roundedRect(cx,31,40,6,1.5,1.5,'F');doc.setTextColor(k==='less'||k==='new'?20:255).setFontSize(8).setFont('helvetica','bold').text(ST[k]+': '+(cnt[k]||0),cx+20,35.2,{align:'center'});cx+=45.4});
+  doc.setTextColor(0).setFont('helvetica','normal').setFontSize(9).text('Total item: '+R.length+'   |   Total qty RN: '+R.reduce((a,o)=>a+(o.rn||0),0)+'   |   Total qty diterima: '+R.reduce((a,o)=>a+o.tot,0),10,43);
+  const imgs=R.map(o=>bcImg(o.barcode));
+  const body=R.map((o,i)=>[i+1,clean(o.barcode),clean(o.plu),o.name,o.rn??'-',o.tot,o.rn==null?'-':(o.tot-o.rn>0?'+':'')+(o.tot-o.rn),ST[o.st],Object.entries(o.c).map(([u,q])=>u+': '+q).join(' | ')||'-']);
+  doc.autoTable({startY:47,head:[['No','Barcode','PLU','Nama Barang','Qty RN','Qty Terima','Selisih','Status','Penghitung']],body,
+   styles:{fontSize:8,cellPadding:1.5,valign:'middle',minCellHeight:16,lineColor:[200,210,205],lineWidth:.1},
+   headStyles:{fillColor:[18,51,46],textColor:255,halign:'center',minCellHeight:8},
+   columnStyles:{0:{cellWidth:9,halign:'center'},1:{cellWidth:50,valign:'bottom',halign:'center',fontSize:7},2:{cellWidth:24},3:{cellWidth:70},4:{cellWidth:16,halign:'center'},5:{cellWidth:18,halign:'center',fontStyle:'bold'},6:{cellWidth:16,halign:'center'},7:{cellWidth:28,halign:'center',fontStyle:'bold'},8:{cellWidth:46,fontSize:7}},
+   margin:{top:14,left:10,right:10,bottom:14},
+   didParseCell:d=>{if(d.section==='body'&&d.column.index===7){const k=R[d.row.index].st;d.cell.styles.fillColor=RGB[k];d.cell.styles.textColor=(k==='less'||k==='new')?[20,20,20]:[255,255,255]}},
+   didDrawCell:d=>{if(d.section==='body'&&d.column.index===1){const im=imgs[d.row.index];if(im){const h=Math.min(9.5,44/im.r),w=h*im.r;doc.addImage(im.d,'PNG',d.cell.x+(d.cell.width-w)/2,d.cell.y+1,w,h)}}}});
+  let y=doc.lastAutoTable.finalY+8;if(y>160){doc.addPage();y=22}
+  [['Penerima Barang',users.join(' / ')],['Pengirim / Supir',''],['Mengetahui (Kepala Toko)','']].forEach((g,i)=>{const x=10+i*92;
+   doc.setTextColor(0).setFontSize(9).setFont('helvetica','bold').text(g[0],x+40,y,{align:'center'});doc.line(x+5,y+24,x+75,y+24);
+   doc.setFont('helvetica','normal').text(g[1]||'(................................)',x+40,y+28,{align:'center'})});
+  const n=doc.getNumberOfPages();
+  for(let i=1;i<=n;i++){doc.setPage(i);doc.setFontSize(7).setTextColor(110).setFont('helvetica','normal');
+   doc.text('Dokumen '+noBA+'  |  Dicetak oleh '+S.user.name+' ('+S.user.code+')  |  Handcrafted by Andrew Dwiranto (Cah_Sragen_77, Indonesia)  |  (c) 2026',10,205);doc.text('Hal '+i+' / '+n,287,205,{align:'right'})}
+  const fn='BA_'+sess.replace(/[^\w-]/g,'_')+'_'+stamp+'.pdf';doc.save(fn);
+  try{await up(fn,doc.output('blob'));toast('PDF terunduh dan tersimpan di Drive')}catch(e){toast('PDF terunduh. Gagal ke Drive: '+e.message)}
+ }catch(e){toast('Gagal membuat PDF: '+e.message)}finally{btn.disabled=false;btn.textContent='CETAK PDF BERITA ACARA'}};
 
 /* ---- Riwayat ---- */
 $('#bHist').onclick=async()=>{try{const L=(await api('log',{all:true})).log.reverse();
