@@ -44,7 +44,7 @@ body{display:flex;flex-direction:column;min-height:100vh}
 .social-icon:hover .tooltip,.social-icon:focus-visible .tooltip{opacity:1}
 .footer-credits{font-size:13px;line-height:1.6}
 .dock{position:fixed;left:0;right:0;bottom:0;z-index:8;display:grid;grid-template-columns:1fr 1fr;gap:10px;max-width:560px;margin:0 auto;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:rgba(238,242,238,.96);backdrop-filter:blur(6px);border-top:1px solid var(--line);box-shadow:0 -6px 16px #0000001a}
-.dock .btn{margin:0;min-height:52px;font-size:16px}#sum{padding-bottom:84px}
+.dock .btn{margin:0;min-height:52px;font-size:16px}#sum{padding-bottom:150px}#rev{padding-bottom:84px}input.chg{border-color:var(--less)!important;background:#fffbe6}.dock .wide{grid-column:1/-1}
 </style></head><body>
 <header><div class="hl"><img id="logo" src="logo.png" alt="Logo" onerror="this.style.display='none'"><div><b>Barang Datang</b><small id="who"></small></div></div>
 <div class="clk"><b id="clk"></b><small id="dt"></small></div></header>
@@ -57,7 +57,7 @@ body{display:flex;flex-direction:column;min-height:100vh}
  <input id="sess" readonly hidden>
  <div id="boxNone" hidden><label>Keterangan sesi (opsional)</label><input id="sname" placeholder="mis. nama supplier / no. faktur"><button class="btn grn" id="bStart">MULAI KERJA</button></div>
  <div id="boxOn" hidden><button class="btn" id="bVid">CEK BARANG DATANG</button><button class="btn grn" id="bScan">CEK BARANG</button></div>
- <div id="boxAny" hidden><button class="btn alt" id="bSum">RINGKASAN HASIL</button><button class="btn alt" id="bHist">RIWAYAT LOG</button></div>
+ <div id="boxAny" hidden><button class="btn alt" id="bSum">RINGKASAN HASIL</button><button class="btn alt" id="bRev2">REVIEW &amp; EDIT QTY</button><button class="btn alt" id="bHist">RIWAYAT LOG</button></div>
  <div id="boxOn2" hidden><button class="btn red" id="bEnd">AKHIRI KERJA</button></div>
  <div id="boxEnd" hidden><button class="btn red" id="bReset">RESET UNTUK HARI BERIKUTNYA</button></div>
 </section>
@@ -73,7 +73,12 @@ body{display:flex;flex-direction:column;min-height:100vh}
 </section>
 
 <section id="sum" hidden><div class="legend" id="lg"></div><div id="sl"></div>
- <button class="btn alt" id="b2">KEMBALI</button><div class="dock"><button class="btn" id="pdf">CETAK PDF</button><button class="btn grn" id="exp">SIMPAN EXCEL</button></div></section>
+ <button class="btn alt" id="b2">KEMBALI</button><div class="dock"><button class="btn alt wide" id="bRev">REVIEW &amp; EDIT QTY</button><button class="btn" id="pdf">CETAK PDF</button><button class="btn grn" id="exp">SIMPAN EXCEL</button></div></section>
+<section id="rev" hidden>
+ <div class="card unreg" style="border-left-color:var(--main)"><h4>Review hasil input</h4><p>Periksa angka yang diinput. Ubah qty yang salah ketik, lalu tekan SELESAI REVIEW.</p></div>
+ <input id="rq" placeholder="Cari nama / barcode / PLU"><div id="rl"></div>
+ <div class="dock"><button class="btn" id="rSave">SIMPAN PERUBAHAN</button><button class="btn grn" id="rDone">SELESAI REVIEW</button></div>
+</section>
 <section id="hist" hidden><div id="hl"></div><button class="btn alt" id="b3">KEMBALI</button></section>
 </main>
 <footer class="social-footer-container">
@@ -116,11 +121,11 @@ function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeou
 let cur='login';
 function show(id,fromPop){
  if(cur==='scan'&&id!=='scan')stopScan(); if(cur==='vid'&&id!=='vid')stopStream();
- ['login','home','vid','scan','sum','hist'].forEach(x=>$('#'+x).hidden=x!==id);cur=id;
+ ['login','home','vid','scan','sum','hist','rev'].forEach(x=>$('#'+x).hidden=x!==id);cur=id;
  $('#nav').hidden=id==='login'||!S.t;$('#goHome').hidden=id==='home';
  if(!fromPop&&id!=='login'&&location.hash!=='#'+id)history.pushState(null,'','#'+id);scrollTo(0,0)}
 // Tombol Back HP/browser kembali ke beranda, bukan keluar ke login
-addEventListener('popstate',()=>{if(!S.t)return;const id=location.hash.slice(1);show(['vid','scan','sum','hist'].includes(id)?id:'home',true)});
+addEventListener('popstate',()=>{if(!S.t)return;const id=location.hash.slice(1);show(['vid','scan','sum','hist','rev'].includes(id)?id:'home',true)});
 $('#goHome').onclick=()=>{show('home');refreshSesi().catch(()=>{})};
 function tick(){const n=new Date();$('#clk').textContent=n.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).replace(/\./g,':');
  $('#dt').textContent=n.toLocaleDateString('id-ID',{weekday:'short',day:'numeric',month:'short',year:'numeric'})}
@@ -158,11 +163,11 @@ $('#bStart').onclick=async()=>{try{const r=await api('mulai',{label:$('#sname').
  catch(e){toast(e.message);try{await refreshSesi()}catch(_){}}};
 $('#bEnd').onclick=async()=>{const v=await sheet('<h3>Akhiri kerja?</h3><p>Setelah diakhiri, scan tidak bisa ditambah lagi. Disarankan mencetak PDF dan Excel dulu agar tersimpan di Drive.</p>',
   [['CETAK PDF + EXCEL, LALU AKHIRI','full','grn'],['AKHIRI SAJA','end'],['BATAL',null,'alt']]);if(!v)return;
- try{if(v==='full'){S.log=(await api('log',{session:$('#sess').value})).log;await $('#pdf').onclick();await $('#exp').onclick()}
+ try{if(v==='full'){S.log=(await api('log',{session:$('#sess').value})).log;if(!(await gate()))return;await _pdf();await _exp()}
   const r=await api('akhiri');S.sesi=r.sesi;renderHome();toast('Sesi kerja diakhiri')}catch(e){toast(e.message)}};
 $('#bReset').onclick=async()=>{const v=await sheet('<h3>Reset untuk hari berikutnya?</h3><p>Sesi <b>'+esc(S.sesi.id)+'</b> ditutup dan memori aplikasi dikosongkan, lalu data Master dan Receive Note dimuat ulang. Data tetap aman di Google Drive dan LOG_BARANG_DATANG.</p>',
   [['YA, RESET','y','red'],['BATAL',null,'alt']]);if(v!=='y')return;
- try{await api('reset');S.sesi=null;S.log=[];S.master=[];S.rn=[];index();$('#sess').value='';$('#sname').value='';renderHome();
+ try{await api('reset');S.sesi=null;S.log=[];S.master=[];S.rn=[];S.reviewed=false;index();$('#sess').value='';$('#sname').value='';renderHome();
   toast('Reset selesai, memuat data terbaru...');await loadData();$('#who').textContent=S.user.name+' • Master '+S.master.length+' • RN '+S.rn.length;toast('Siap untuk sesi berikutnya')}
  catch(e){toast(e.message)}};
 
@@ -223,7 +228,7 @@ async function handle(code){
  let photo='';try{if(file)photo=await up('produk_'+key(info.barcode)+'_'+Date.now()+'.jpg',await shrink(file));
   const tot=prior.reduce((a,x)=>a+x.qty,0)+qty,o={barcode:info.barcode,plu:info.plu,rn:r?r.qty:null,tot};
   const status=statusOf(o),row={session:sess,barcode:clean(info.barcode),plu:clean(info.plu),name:info.name,rn:o.rn,qty,status,photo};
-  await api('save',{row});S.log.push({...row,user:S.user.code,uname:S.user.name,ts:new Date().toISOString()});
+  await api('save',{row});S.reviewed=false;S.log.push({...row,user:S.user.code,uname:S.user.name,ts:new Date().toISOString()});
   toast(ST[status]+' • total '+tot)}catch(e){toast('Gagal simpan: '+e.message)}}
 
 /* ---- Ringkasan ---- */
@@ -285,8 +290,41 @@ $('#pdf').onclick=async()=>{const btn=$('#pdf');btn.disabled=true;btn.textConten
   try{await up(fn,doc.output('blob'));toast('PDF terunduh dan tersimpan di Drive')}catch(e){toast('PDF terunduh. Gagal ke Drive: '+e.message)}
  }catch(e){toast('Gagal membuat PDF: '+e.message)}finally{btn.disabled=false;btn.textContent='CETAK PDF'}};
 
+/* ---- Review & edit qty ---- */
+function revStat(k){let tot=0;document.querySelectorAll('#rl .card').forEach(c=>{if(c.dataset.k===k)tot+=(+c.querySelector('input').value||0)});
+ const r=S.rI.get(k),m=S.mI.get(k),b=r||m||{};return statusOf({barcode:b.barcode||k,plu:b.plu||'',rn:r?r.qty:null,tot})}
+function refreshChips(){const m={};document.querySelectorAll('#rl .card').forEach(c=>{const k=c.dataset.k;if(!(k in m))m[k]=revStat(k)});
+ document.querySelectorAll('#rl .card').forEach(c=>{const st=m[c.dataset.k];c.className='card '+st;c.querySelector('.tag').textContent=ST[st]})}
+function updBtn(){const n=[...document.querySelectorAll('#rl input')].filter(i=>i.value!==i.dataset.o).length;$('#rSave').textContent=n?'SIMPAN PERUBAHAN ('+n+')':'SIMPAN PERUBAHAN'}
+function renderRev(){const sess=$('#sess').value;
+ const E=S.log.filter(x=>x.session===sess&&x.id).sort((a,b)=>String(a.name).localeCompare(String(b.name))||String(a.ts).localeCompare(String(b.ts)));
+ $('#rl').innerHTML=E.map(x=>{const k=key(x.barcode),r=S.rI.get(k);
+  return `<div class="card unreg" data-k="${esc(k)}" data-s="${esc((x.name+' '+x.barcode+' '+x.plu).toLowerCase())}"><h4>${esc(x.name)}</h4>
+  <p>PLU ${esc(x.plu)} • ${esc(x.barcode)}</p><p>RN: <b>${r?r.qty:'-'}</b> • ${esc(nm(x))} • ${esc(x.ts)}${x.orig!==''?' • awal '+esc(x.orig):''}</p>
+  <div class="row2"><div><label>Qty diinput</label><input type="number" inputmode="numeric" min="0" value="${x.qty}" data-id="${x.id}" data-o="${x.qty}"></div>
+  <div style="display:flex;align-items:flex-end"><span class="tag" style="margin-bottom:14px"></span></div></div></div>`}).join('')||'<p>Belum ada data.</p>';
+ document.querySelectorAll('#rl input').forEach(i=>i.oninput=()=>{i.classList.toggle('chg',i.value!==i.dataset.o);refreshChips();updBtn()});
+ refreshChips();updBtn()}
+$('#rq').oninput=()=>{const q=$('#rq').value.trim().toLowerCase();document.querySelectorAll('#rl .card').forEach(c=>c.hidden=!!q&&!c.dataset.s.includes(q))};
+async function openRev(){try{S.log=(await api('log',{session:$('#sess').value})).log}catch(e){toast(e.message);return}$('#rq').value='';renderRev();show('rev')}
+async function revSave(){const ch=[...document.querySelectorAll('#rl input')].filter(i=>i.value!==i.dataset.o);
+ for(const i of ch){if(!/^\d+$/.test(i.value)){toast('Qty harus angka bulat 0 atau lebih');i.focus();return false}}
+ if(!ch.length)return true;
+ const ks=new Set(ch.map(i=>i.closest('.card').dataset.k)),st=[];
+ ks.forEach(k=>{const stt=revStat(k);document.querySelectorAll('#rl .card').forEach(c=>{if(c.dataset.k===k)st.push({id:c.querySelector('input').dataset.id,status:stt})})});
+ await api('edit',{edits:ch.map(i=>({id:i.dataset.id,qty:+i.value})),st});
+ S.log=(await api('log',{session:$('#sess').value})).log;renderRev();S.reviewed=false;toast(ch.length+' perubahan disimpan');return true}
+$('#rSave').onclick=async()=>{try{await revSave()}catch(e){toast(e.message)}};
+$('#rDone').onclick=async()=>{try{if(await revSave()){S.reviewed=true;await $('#bSum').onclick()}}catch(e){toast(e.message)}};
+$('#bRev').onclick=openRev;$('#bRev2').onclick=openRev;
+async function gate(){if(S.reviewed)return true;
+ const v=await sheet('<h3>Data belum direview</h3><p>Periksa dulu angka yang diinput agar tidak ada salah ketik.</p>',[['REVIEW SEKARANG','r','grn'],['LANJUT TANPA REVIEW','go'],['BATAL',null,'alt']]);
+ if(v==='r'){await openRev();return false}if(v==='go'){S.reviewed=true;return true}return false}
+const _pdf=$('#pdf').onclick,_exp=$('#exp').onclick;
+$('#pdf').onclick=async()=>{if(await gate())return _pdf()};$('#exp').onclick=async()=>{if(await gate())return _exp()};
+
 /* ---- Riwayat ---- */
 $('#bHist').onclick=async()=>{try{const L=(await api('log',{all:true})).log.reverse();
- $('#hl').innerHTML=L.map(x=>`<div class="card ${x.status}"><h4>${esc(x.name)} • ${x.qty}</h4><p>${esc(x.ts)} • ${esc(nm(x))} • ${esc(x.session)}</p>
+ $('#hl').innerHTML=L.map(x=>`<div class="card ${x.status}"><h4>${esc(x.name)} • ${x.qty}${x.orig!==''?' (awal '+esc(x.orig)+')':''}</h4><p>${esc(x.ts)} • ${esc(nm(x))} • ${esc(x.session)}</p>
   <p><span class="tag">${ST[x.status]||esc(x.status)}</span> ${x.photo?`<a href="${esc(x.photo)}" target="_blank">Foto</a>`:''}</p></div>`).join('')||'<p>Belum ada riwayat.</p>';show('hist')}catch(e){toast(e.message)}};
 </script></body></html>
